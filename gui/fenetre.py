@@ -9,6 +9,7 @@ from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.ncbi import telecharger_fasta
 from gui.exports import ExportMixin
+from gui.didactique import CoursMixin
 from gui.blast import BlastMixin
 from gui.couleurs import colorer_alignement
 from gui.trio import TrioMixin
@@ -24,7 +25,7 @@ from PySide6.QtGui import QFontDatabase
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 
 
-class Fenetre(BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
+class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
     def __init__(self, presence=None):
         super().__init__()
         self.presence = presence
@@ -119,6 +120,9 @@ class Fenetre(BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainW
         btn_blast = QPushButton("BLAST…")
         btn_blast.clicked.connect(self.ouvrir_blast)
         export.addWidget(btn_blast)
+        btn_cours = QPushButton("Cours…")
+        btn_cours.clicked.connect(self.ouvrir_cours)
+        export.addWidget(btn_cours)
         export.addStretch(1)
         layout.addLayout(export)
 
