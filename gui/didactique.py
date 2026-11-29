@@ -20,6 +20,8 @@ class DialogueCours(QDialog):
         onglets.addTab(self._onglet_pd(), "Programmation dynamique")
         onglets.addTab(self._onglet_evalue(), "E-value / bit-score")
         onglets.addTab(self._onglet_bareme(), "Barème ADN")
+        from gui.sequencage import page_sequencage
+        onglets.addTab(page_sequencage(self), "Séquençage")
         QVBoxLayout(self).addWidget(onglets)
 
     # ------------------------------------------------ programmation dynamique
