@@ -5,9 +5,10 @@ Exemple : python bioapp_cli.py align exemples/m1.fasta exemples/m2.fasta --mode 
 import argparse
 import sys
 
-from core.alignement import aligner_complet
+from core.alignement import aligner_complet, type_sequence
+from core.annotation import chercher_orfs
 from core.comparaison import choisir_bareme, pourcentage_identite
-from core.export import blocs_alignement
+from core.export import blocs_alignement, orfs_vers_gff3
 from core.genbank import lire_sequences
 
 
@@ -52,8 +53,36 @@ def _parser_align(sous):
     p.set_defaults(func=cmd_align)
 
 
+# ---------------------------------------------------------------- orf
+def cmd_orf(args):
+    gff3 = []
+    for ident, seq in _sequences(args.fichier):
+        if type_sequence(seq) != "nucleotide":
+            raise ValueError(f"{ident} n'est pas une séquence d'ADN")
+        orfs = chercher_orfs(seq, args.min, deux_brins=not args.un_brin)
+        print(f"{ident} : {len(orfs)} ORF complet(s) (ATG → stop, ≥ {args.min} aa)")
+        for o in orfs:
+            print(f"  {o['brin']} cadre {o['cadre']:>2}  {o['debut']}-{o['fin']}  "
+                  f"{o['longueur_aa']} aa  {o['proteine']}")
+        texte = orfs_vers_gff3(ident, orfs)
+        gff3.append(texte if not gff3 else texte.split("\n", 1)[1])  # un seul en-tête
+    if args.gff3:
+        with open(args.gff3, "w", encoding="utf-8") as f:
+            f.write("".join(gff3))
+        print(f"GFF3 écrit : {args.gff3}")
+
+
+def _parser_orf(sous):
+    p = sous.add_parser("orf", help="chercher les ORF (ATG → stop) de chaque séquence")
+    p.add_argument("fichier")
+    p.add_argument("--min", type=int, default=30, help="longueur minimale en acides aminés")
+    p.add_argument("--un-brin", action="store_true", help="brin + seulement (3 cadres)")
+    p.add_argument("--gff3", metavar="SORTIE", help="exporter les ORF en GFF3")
+    p.set_defaults(func=cmd_orf)
+
+
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align,)
+SOUS_COMMANDES = (_parser_align, _parser_orf)
 
 
 def construire_parser():

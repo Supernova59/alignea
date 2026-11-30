@@ -26,6 +26,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 `bioapp_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
 
     python bioapp_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
+    python bioapp_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
 
 `python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 

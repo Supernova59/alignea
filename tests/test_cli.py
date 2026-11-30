@@ -54,3 +54,27 @@ def test_align_semi_alias(tmp_path, capsys):
 def test_align_fichier_absent(tmp_path, capsys):
     assert main(["align", str(tmp_path / "x.fa"), str(tmp_path / "y.fa")]) == 1
     assert "erreur" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- orf
+ORF = "CC" + "ATG" + "GCT" * 5 + "TAA" + "GG"   # ORF de 6 aa en 3..23 (base 1)
+
+
+def test_orf_liste_et_gff3(tmp_path, capsys):
+    f = _fasta(tmp_path, "s.fa", ("s1", ORF), ("s2", "GG" + ORF))
+    sortie_gff = tmp_path / "o.gff3"
+    assert main(["orf", f, "--min", "5", "--un-brin", "--gff3", str(sortie_gff)]) == 0
+    sortie = capsys.readouterr().out
+    assert "s1 : 1 ORF" in sortie and "3-23" in sortie and "MAAAAA" in sortie
+    lignes = sortie_gff.read_text().splitlines()
+    assert lignes[0] == "##gff-version 3" and lignes.count("##gff-version 3") == 1
+    assert [l.split("\t")[:5] for l in lignes[1:]] == [
+        ["s1", "bioapp", "ORF", "3", "23"], ["s2", "bioapp", "ORF", "5", "25"]]
+
+
+def test_orf_seuil_et_proteine(tmp_path, capsys):
+    f = _fasta(tmp_path, "s.fa", ("s1", ORF))
+    assert main(["orf", f]) == 0
+    assert "s1 : 0 ORF" in capsys.readouterr().out
+    p = _fasta(tmp_path, "p.fa", ("p", "MKVLWQE"))
+    assert main(["orf", p]) == 1
