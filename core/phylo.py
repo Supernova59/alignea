@@ -4,7 +4,8 @@ Un arbre est un dict simple :
     feuille : {"nom": "A", "enfants": []}
     nœud    : {"nom": None, "enfants": [(sous_arbre, longueur_de_branche), ...]}
 UPGMA renvoie un arbre raciné (binaire, ultramétrique) ; NJ un arbre non raciné,
-représenté depuis son dernier nœud interne (trois enfants).
+représenté depuis son dernier nœud interne (trois enfants). Un nœud interne peut porter
+"support" (pourcentage de bootstrap), écrit dans le Newick comme étiquette du nœud.
 """
 import math
 from itertools import combinations
@@ -53,14 +54,15 @@ def matrice_distances(sequences, jukes_cantor_adn=False, alignees=False):
         raise ValueError("séquences « alignées » de longueurs différentes")
     if jukes_cantor_adn and any(type_sequence(s.replace("-", "")) != "nucleotide" for s in seqs):
         raise ValueError("la correction de Jukes-Cantor ne s'applique qu'à l'ADN")
+    if alignees:
+        tableau = np.array([np.frombuffer(s.encode(), dtype=np.uint8) for s in seqs])
+        return noms, _distances_tableau(noms, tableau, jukes_cantor_adn)
     n = len(seqs)
     matrice = np.zeros((n, n))
     for i, j in combinations(range(n), 2):
-        a, b = seqs[i], seqs[j]
-        if not alignees:
-            params, _ = choisir_bareme(a.replace("-", ""), b.replace("-", ""))
-            _, a, b, _, _ = aligner_complet(a.replace("-", ""), b.replace("-", ""),
-                                            "global", **params)
+        a, b = seqs[i].replace("-", ""), seqs[j].replace("-", "")
+        params, _ = choisir_bareme(a, b)
+        _, a, b, _, _ = aligner_complet(a, b, "global", **params)
         try:
             d = p_distance(a, b)
             if jukes_cantor_adn:
@@ -69,6 +71,33 @@ def matrice_distances(sequences, jukes_cantor_adn=False, alignees=False):
             raise ValueError(f"{noms[i]} / {noms[j]} : {e}")
         matrice[i, j] = matrice[j, i] = d
     return noms, matrice
+
+
+_GAP = ord("-")
+
+
+def _distances_tableau(noms, tableau, jukes_cantor_adn=False):
+    """p-distances (± Jukes-Cantor) d'un alignement codé en octets (n séquences × colonnes),
+    même règle que p_distance (colonnes avec gap ignorées), calculées avec numpy."""
+    n = len(noms)
+    sans_gap = tableau != _GAP
+    matrice = np.zeros((n, n))
+    for i in range(n - 1):
+        comparables = sans_gap[i] & sans_gap[i + 1:]                 # (n-i-1) × colonnes
+        sites = comparables.sum(axis=1)
+        differences = ((tableau[i] != tableau[i + 1:]) & comparables).sum(axis=1)
+        for k, j in enumerate(range(i + 1, n)):
+            if sites[k] == 0:
+                raise ValueError(f"{noms[i]} / {noms[j]} : aucune colonne comparable "
+                                 "(sans gap) entre les deux séquences")
+            d = differences[k] / sites[k]
+            if jukes_cantor_adn:
+                try:
+                    d = jukes_cantor(d)
+                except ValueError as e:
+                    raise ValueError(f"{noms[i]} / {noms[j]} : {e}")
+            matrice[i, j] = matrice[j, i] = d
+    return matrice
 
 
 def _verifier(noms, matrice):
@@ -151,12 +180,16 @@ def _longueur(x):
 
 
 def vers_newick(arbre):
-    """Chaîne Newick, ex. « ((A:1,B:1):0.5,C:1.5); »."""
+    """Chaîne Newick, ex. « ((A:1,B:1)95:0.5,C:1.5); » (95 = support de bootstrap)."""
     def ecrire(noeud):
         if not noeud["enfants"]:
             return _nom_newick(noeud["nom"])
         dedans = ",".join(f"{ecrire(enfant)}:{_longueur(l)}" for enfant, l in noeud["enfants"])
-        return f"({dedans})" + (_nom_newick(noeud["nom"]) if noeud.get("nom") else "")
+        if noeud.get("nom"):
+            return f"({dedans})" + _nom_newick(noeud["nom"])
+        if noeud.get("support") is not None:
+            return f"({dedans}){noeud['support']:.0f}"
+        return f"({dedans})"
     return ecrire(arbre) + ";"
 
 
@@ -192,3 +225,96 @@ def distances_arbre(arbre):
 
     parcourir(arbre)
     return resultat
+
+
+# ---------------------------------------------------------------- bootstrap
+METHODES = {"upgma": upgma, "nj": neighbor_joining, "neighbor_joining": neighbor_joining}
+
+
+def _fonction_methode(methode):
+    if callable(methode):
+        return methode
+    try:
+        return METHODES[methode.lower()]
+    except (KeyError, AttributeError):
+        raise ValueError("méthode : 'upgma' ou 'nj'")
+
+
+def _noeuds_internes(arbre):
+    """Nœuds internes sauf la racine."""
+    for enfant, _ in arbre["enfants"]:
+        if enfant["enfants"]:
+            yield enfant
+            yield from _noeuds_internes(enfant)
+
+
+def _cle_clade(clade, tous, raciné):
+    """Clé de comparaison d'un clade : l'ensemble lui-même (arbre raciné), sinon la
+    bipartition, notée par le côté qui ne contient pas le premier taxon. None si triviale."""
+    if raciné:
+        return clade if 1 < len(clade) < len(tous) else None
+    cote = clade if min(tous) not in clade else tous - clade
+    return cote if 1 < len(cote) < len(tous) - 1 else None
+
+
+def clades(arbre, raciné=True):
+    """Clés des clades non triviaux d'un arbre (voir _cle_clade)."""
+    tous = frozenset(feuilles(arbre))
+    cles = (_cle_clade(frozenset(feuilles(n)), tous, raciné) for n in _noeuds_internes(arbre))
+    return {c for c in cles if c is not None}
+
+
+def bootstrap(sequences_alignees, methode, repetitions=100, graine=None, jukes_cantor_adn=False):
+    """Bootstrap non paramétrique (Felsenstein) : les colonnes de l'alignement sont
+    rééchantillonnées avec remise, l'arbre est reconstruit à chaque répétition.
+    sequences_alignees : dict {nom: séquence} ou liste de (nom, séquence), même longueur.
+    methode : 'upgma', 'nj' ou la fonction (upgma / neighbor_joining).
+    UPGMA est raciné : on compte les clades ; NJ ne l'est pas : on compte les bipartitions.
+    Retourne {frozenset des feuilles d'un nœud de l'arbre de référence : % de répétitions
+    où ce clade apparaît} pour chaque nœud interne non trivial (racine exclue).
+    Une répétition sans colonne comparable pour une paire (ou saturée en Jukes-Cantor)
+    lève ValueError plutôt que de fausser les pourcentages."""
+    fonction = _fonction_methode(methode)
+    raciné = fonction is upgma
+    if repetitions < 1:
+        raise ValueError("au moins 1 répétition")
+    noms, matrice = matrice_distances(sequences_alignees, jukes_cantor_adn, alignees=True)
+    reference = fonction(noms, matrice)
+    paires = (list(sequences_alignees.items()) if isinstance(sequences_alignees, dict)
+              else list(sequences_alignees))
+    tableau = np.array([np.frombuffer("".join(s.split()).upper().encode(), dtype=np.uint8)
+                        for _, s in paires])
+    tous = frozenset(noms)
+    a_compter = {}
+    for noeud in _noeuds_internes(reference):
+        clade = frozenset(feuilles(noeud))
+        cle = _cle_clade(clade, tous, raciné)
+        if cle is not None:
+            a_compter[clade] = cle
+    comptes = dict.fromkeys(set(a_compter.values()), 0)
+    rng = np.random.default_rng(graine)
+    colonnes = tableau.shape[1]
+    for r in range(repetitions):
+        echantillon = tableau[:, rng.integers(0, colonnes, colonnes)]
+        try:
+            d = _distances_tableau(noms, echantillon, jukes_cantor_adn)
+        except ValueError as e:
+            raise ValueError(f"répétition {r + 1} : {e}")
+        trouves = clades(fonction(noms, d), raciné)
+        for cle in comptes:
+            if cle in trouves:
+                comptes[cle] += 1
+    return {clade: 100.0 * comptes[cle] / repetitions for clade, cle in a_compter.items()}
+
+
+def annoter(arbre, supports):
+    """Copie de l'arbre où chaque nœud interne dont le clade est dans `supports`
+    porte "support" (pourcentage), écrit par vers_newick."""
+    if not arbre["enfants"]:
+        return dict(arbre)
+    copie = {"nom": arbre["nom"],
+             "enfants": [(annoter(enfant, supports), l) for enfant, l in arbre["enfants"]]}
+    clade = frozenset(feuilles(arbre))
+    if clade in supports:
+        copie["support"] = supports[clade]
+    return copie

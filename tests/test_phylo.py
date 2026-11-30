@@ -3,8 +3,8 @@ import math
 import numpy as np
 import pytest
 
-from core.phylo import (distances_arbre, feuilles, jukes_cantor, matrice_distances,
-                        neighbor_joining, p_distance, upgma, vers_newick)
+from core.phylo import (annoter, bootstrap, clades, distances_arbre, feuilles, jukes_cantor,
+                        matrice_distances, neighbor_joining, p_distance, upgma, vers_newick)
 
 # Exemple UPGMA classique (5S rRNA, Wikipédia « UPGMA ») : résultat connu
 # ((((a:8.5,b:8.5):2.5,e:11):5.5,(c:14,d:14):2.5)
@@ -153,3 +153,71 @@ def test_feuilles_et_chaine_complete():
     # d(s1,s2) = d(s3,s4) = 0,1 ; moyenne entre groupes (0,3+0,3+0,2+0,3)/4 = 0,275
     # → racine à 0,1375, branches internes 0,1375 - 0,05 = 0,0875
     assert vers_newick(arbre) == "((s1:0.05,s2:0.05):0.0875,(s3:0.05,s4:0.05):0.0875);"
+
+
+# ---------------------------------------------------------------- bootstrap
+# deux paires nettement séparées : chaque colonne oppose {s1,s2} à {s3,s4},
+# les différences internes sont rares → toute répétition retrouve les deux paires
+DEUX_PAIRES = {"s1": "AAAAAAAAAAAAAAAAAAAA", "s2": "AAAAAAAAAAAAAAAAAAAG",
+               "s3": "CCCCCCCCCCCCCCCCCCCC", "s4": "CCCCCCCCCCCCCCCCCCTC"}
+# signal en conflit : 12 colonnes pour s1+s2 | s3+s4, 8 pour s1+s3 | s2+s4, 10 constantes
+_COLONNES = ["AACC"] * 12 + ["ACAC"] * 8 + ["AAAA"] * 10
+CONFLIT = {f"s{i + 1}": "".join(c[i] for c in _COLONNES) for i in range(4)}
+S12, S34 = frozenset({"s1", "s2"}), frozenset({"s3", "s4"})
+
+
+def test_bootstrap_resultat_certain_upgma():
+    supports = bootstrap(DEUX_PAIRES, "upgma", repetitions=100, graine=1)
+    assert supports == {S12: 100.0, S34: 100.0}
+    noms, m = matrice_distances(DEUX_PAIRES, alignees=True)
+    arbre = annoter(upgma(noms, m), supports)
+    assert vers_newick(arbre) == "((s1:0.025,s2:0.025)100:0.475,(s3:0.025,s4:0.025)100:0.475);"
+
+
+def test_bootstrap_resultat_certain_nj():
+    # NJ non raciné : une seule bipartition non triviale ({s1,s2} | {s3,s4})
+    supports = bootstrap(DEUX_PAIRES, neighbor_joining, repetitions=100, graine=1)
+    assert supports == {S12: 100.0}
+    noms, m = matrice_distances(DEUX_PAIRES, alignees=True)
+    assert vers_newick(annoter(neighbor_joining(noms, m), supports)) == \
+        "(s3:0.025,s4:0.025,(s1:0.025,s2:0.025)100:0.95);"
+
+
+def test_bootstrap_signal_en_conflit_et_graine():
+    a = bootstrap(CONFLIT, "nj", repetitions=200, graine=7)
+    assert a == bootstrap(CONFLIT, "nj", repetitions=200, graine=7)          # reproductible
+    assert a == {S12: 91.5}                                                    # 12 colonnes contre 8
+    assert bootstrap(CONFLIT, "nj", repetitions=200, graine=8)[S12] != 91.5   # autre tirage
+    u = bootstrap(CONFLIT, "upgma", repetitions=200, graine=7)
+    assert 50 < u[S12] < 100 and u[S12] == u[S34]
+
+
+def test_bootstrap_erreurs():
+    with pytest.raises(ValueError, match="longueurs"):
+        bootstrap({"a": "ACGT", "b": "ACG", "c": "ACGT"}, "nj")
+    with pytest.raises(ValueError, match="méthode"):
+        bootstrap(DEUX_PAIRES, "maximum_vraisemblance")
+    with pytest.raises(ValueError, match="répétition"):
+        bootstrap(DEUX_PAIRES, "nj", repetitions=0)
+    # a et b ne sont comparables que sur la colonne 1 : l'arbre de référence existe,
+    # mais une répétition qui ne tire pas cette colonne échoue avec une erreur claire
+    gaps = {"a": "A-C", "b": "AG-", "c": "AGC"}
+    matrice_distances(gaps, alignees=True)
+    with pytest.raises(ValueError, match=r"répétition \d+ : a / b : aucune colonne comparable"):
+        bootstrap(gaps, "upgma", repetitions=50, graine=0)
+
+
+def test_clades_raciné_ou_non():
+    arbre = upgma(NOMS4, ADD4)                       # ((A,B),(C,D))
+    assert clades(arbre) == {frozenset("AB"), frozenset("CD")}
+    assert clades(arbre, raciné=False) == {frozenset("CD")}   # côté sans le premier taxon (A)
+    assert clades(neighbor_joining(list("xyz"), [[0, 3, 4], [3, 0, 5], [4, 5, 0]]), False) == set()
+
+
+def test_distances_vectorisees_comme_p_distance():
+    aln = {"a": "AC-TGGA", "b": "ACGAG-A", "c": "TCGTGGC"}
+    noms, m = matrice_distances(aln, alignees=True)
+    for i in range(3):
+        for j in range(3):
+            if i != j:
+                assert m[i, j] == pytest.approx(p_distance(aln[noms[i]], aln[noms[j]]))
