@@ -1,6 +1,9 @@
-from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                               QPushButton, QLabel, QFileDialog, QMessageBox, QSpinBox,
-                               QComboBox, QPlainTextEdit, QLineEdit, QDoubleSpinBox)
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QFontDatabase, QKeySequence
+from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+                               QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
+                               QMessageBox, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
+                               QTextEdit, QCheckBox, QStackedWidget)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
@@ -8,20 +11,15 @@ from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.ncbi import telecharger_fasta
+from core.sequences import complement_inverse
 from gui.exports import ExportMixin
 from gui.didactique import CoursMixin
 from gui.blast import BlastMixin
 from gui.couleurs import colorer_alignement
 from gui.trio import TrioMixin
 from gui.demo import DemoMixin
-from PySide6.QtWidgets import QTextEdit
 from gui.outils import OutilsMixin
-from core.sequences import complement_inverse
-from PySide6.QtWidgets import QCheckBox
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import QStackedWidget
 from gui.travailleur import Travailleur
-from PySide6.QtGui import QFontDatabase, QKeySequence
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
@@ -42,67 +40,11 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.setCentralWidget(centre)
         layout = QVBoxLayout(centre)
 
-        for cle in ("A", "B"):
-            ligne = QHBoxLayout()
-            bouton = QPushButton(f"Charger FASTA {cle}")
-            bouton.clicked.connect(lambda _=False, c=cle: self.charger(c))
-            self.labels[cle] = QLabel("(rien chargé)")
-            ligne.addWidget(bouton)
-            ligne.addWidget(self.labels[cle], 1)
-            layout.addLayout(ligne)
-
-        ligne_ncbi = QHBoxLayout()
-        self.accession = QLineEdit()
-        self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")
-        self.email = QLineEdit(QSettings("bioapp", "bioapp").value("email", ""))
-        self.email.setPlaceholderText("e-mail (requis par NCBI)")
-        self.cible = QComboBox()
-        self.cible.addItems(["A", "B"])
-        self.btn_ncbi = QPushButton("Télécharger")
-        self.btn_ncbi.clicked.connect(self.telecharger)
-        for w in (self.accession, self.email, self.cible, self.btn_ncbi):
-            ligne_ncbi.addWidget(w)
-        layout.addLayout(ligne_ncbi)
-
-        options = QHBoxLayout()
-        options.addWidget(QLabel("Fenêtre :"))
-        self.spin = QSpinBox()
-        self.spin.setRange(1, 200)
-        self.spin.setValue(8)
-        options.addWidget(self.spin)
-        self.btn_dot = QPushButton("Dotplot")
-        self.btn_dot.setEnabled(False)
-        self.btn_dot.clicked.connect(self.tracer)
-        options.addWidget(self.btn_dot)
-        self.chk_rc = QCheckBox("B en complément inverse")
-        options.addWidget(self.chk_rc)
-        self.mode = QComboBox()
-        self.mode.addItems(["global", "semi-global", "local"])
-        options.addWidget(self.mode)
-        self.btn_align = QPushButton("Aligner")
-        self.btn_align.setEnabled(False)
-        self.btn_align.clicked.connect(self.lancer_alignement)
-        options.addWidget(self.btn_align)
-        options.addStretch(1)
-        layout.addLayout(options)
-
-        bareme = QHBoxLayout()
-        self.params = {}
-        for cle, nom, defaut, mini, maxi in (
-                ("match", "Match", 1, 0, 20),
-                ("mismatch", "Mismatch", -1, -20, 0),
-                ("ouverture", "Gap (ouverture)", -2, -20, 0),
-                ("extension", "Gap (extension)", -1, -20, 0)):
-            bareme.addWidget(QLabel(nom + " :"))
-            spin = QDoubleSpinBox()
-            spin.setDecimals(1)
-            spin.setSingleStep(0.5)
-            spin.setRange(mini, maxi)
-            spin.setValue(defaut)
-            self.params[cle] = spin
-            bareme.addWidget(spin)
-        bareme.addStretch(1)
-        layout.addLayout(bareme)
+        layout.addWidget(self._cadre_sequences())
+        reglages = QHBoxLayout()
+        reglages.addWidget(self._cadre_dotplot())
+        reglages.addWidget(self._cadre_alignement(), 1)
+        layout.addLayout(reglages)
 
         self._creer_menus()
 
@@ -132,6 +74,82 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self._occupe = False
         self.accession.textChanged.connect(self.maj_etat)
         self.maj_etat()
+
+    def _cadre_sequences(self):
+        cadre = QGroupBox("Séquences")
+        grille = QGridLayout(cadre)
+        for ligne, cle in enumerate(("A", "B")):
+            bouton = QPushButton(f"Charger FASTA {cle}…")
+            bouton.clicked.connect(lambda _=False, c=cle: self.charger(c))
+            self.labels[cle] = QLabel("(rien chargé)")
+            self.labels[cle].setTextInteractionFlags(Qt.TextSelectableByMouse)
+            grille.addWidget(bouton, ligne, 0)
+            grille.addWidget(self.labels[cle], ligne, 1, 1, 4)
+
+        self.accession = QLineEdit()
+        self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")
+        self.accession.returnPressed.connect(self.telecharger_menu)
+        self.email = QLineEdit(QSettings("bioapp", "bioapp").value("email", ""))
+        self.email.setPlaceholderText("e-mail (requis par NCBI)")
+        self.cible = QComboBox()
+        self.cible.addItems(["A", "B"])
+        self.btn_ncbi = QPushButton("Télécharger")
+        self.btn_ncbi.clicked.connect(self.telecharger)
+        grille.addWidget(QLabel("NCBI :"), 2, 0, Qt.AlignRight)
+        grille.addWidget(self.accession, 2, 1)
+        grille.addWidget(self.email, 2, 2)
+        grille.addWidget(self.cible, 2, 3)
+        grille.addWidget(self.btn_ncbi, 2, 4)
+        grille.setColumnStretch(1, 1)
+        grille.setColumnStretch(2, 1)
+        return cadre
+
+    def _cadre_dotplot(self):
+        cadre = QGroupBox("Dotplot")
+        forme = QFormLayout(cadre)
+        self.spin = QSpinBox()
+        self.spin.setRange(1, 200)
+        self.spin.setValue(8)
+        self.spin.setToolTip("longueur des mots comparés (k)")
+        forme.addRow("Fenêtre :", self.spin)
+        self.chk_rc = QCheckBox("B en complément inverse")
+        forme.addRow(self.chk_rc)
+        self.btn_dot = QPushButton("Dotplot")
+        self.btn_dot.clicked.connect(self.tracer)
+        forme.addRow(self.btn_dot)
+        return cadre
+
+    def _cadre_alignement(self):
+        cadre = QGroupBox("Alignement (barème)")
+        grille = QGridLayout(cadre)
+        self.mode = QComboBox()
+        self.mode.addItems(["global", "semi-global", "local"])
+        grille.addWidget(QLabel("Mode :"), 0, 0)
+        grille.addWidget(self.mode, 0, 1)
+        self.params = {}
+        for i, (cle, nom, defaut, mini, maxi) in enumerate((
+                ("match", "Match", 1, 0, 20),
+                ("mismatch", "Mismatch", -1, -20, 0),
+                ("ouverture", "Gap (ouverture)", -2, -20, 0),
+                ("extension", "Gap (extension)", -1, -20, 0))):
+            spin = QDoubleSpinBox()
+            spin.setDecimals(1)
+            spin.setSingleStep(0.5)
+            spin.setRange(mini, maxi)
+            spin.setValue(defaut)
+            self.params[cle] = spin
+            ligne, colonne = 1 + i // 2, 2 * (i % 2)
+            grille.addWidget(QLabel(nom + " :"), ligne, colonne)
+            grille.addWidget(spin, ligne, colonne + 1)
+        note = QLabel("barème ADN ; protéines : BLOSUM62, gap −10/−1")
+        note.setObjectName("note")
+        grille.addWidget(note, 3, 0, 1, 4)
+        self.btn_align = QPushButton("Aligner")
+        self.btn_align.clicked.connect(self.lancer_alignement)
+        grille.addWidget(self.btn_align, 0, 3)
+        grille.setColumnStretch(1, 1)
+        grille.setColumnStretch(3, 1)
+        return cadre
 
     def _creer_menus(self):
         """Barre de menu : Fichier, Exporter, Analyses, Cours. self.actions[nom] → QAction."""
