@@ -163,3 +163,28 @@ def test_n50_fichier_vide(tmp_path, capsys):
     f = tmp_path / "vide.fa"
     f.write_text("")
     assert main(["n50", str(f)]) == 1
+
+
+# ---------------------------------------------------------------- orf : protéine complète
+def _lignes_orf(sortie):
+    """(longueur_aa annoncée, protéine affichée) pour chaque ligne d'ORF."""
+    res = []
+    for ligne in sortie.splitlines():
+        champs = ligne.split()
+        if len(champs) == 7 and champs[5] == "aa":
+            res.append((int(champs[4]), champs[6]))
+    return res
+
+
+@pytest.mark.parametrize("fichier, minimum", [
+    (Path(__file__).parent.parent / "exemples" / "orf.fasta", 5),
+    (None, 30),
+])
+def test_orf_proteine_non_tronquee(tmp_path, capsys, fichier, minimum):
+    if fichier is None:  # ORF long (82 aa) : pas de troncature au-delà de 60 lettres
+        fichier = _fasta(tmp_path, "long.fa", ("long", "ATG" + "GCTAAA" * 40 + "GCT" + "TAA"))
+    assert main(["orf", str(fichier), "--min", str(minimum), "--un-brin"]) == 0
+    lignes = _lignes_orf(capsys.readouterr().out)
+    assert lignes
+    for longueur_aa, proteine in lignes:
+        assert len(proteine) == longueur_aa and proteine.startswith("M")
