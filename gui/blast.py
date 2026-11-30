@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
 
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
+from gui.reglages import memoriser_geometrie, restaurer_geometrie
 from gui.travailleur import Travailleur
 
 EVALUES = ["10", "1", "0.01", "1e-5", "1e-10"]
@@ -105,12 +106,13 @@ class DialogueBlast(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.itemSelectionChanged.connect(self.montrer)
-        layout.addWidget(self.table, 1)
+        layout.addWidget(self.table, 3)
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
-        self.detail.setMaximumHeight(190)
-        layout.addWidget(self.detail)
+        self.detail.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.detail.setMinimumHeight(self.detail.fontMetrics().lineSpacing() * 6 + 16)
+        layout.addWidget(self.detail, 2)
         bas = QHBoxLayout()
         self.cible_hit = QComboBox()
         self.cible_hit.addItems(["B", "A"])
@@ -125,6 +127,7 @@ class DialogueBlast(QDialog):
         self.minuteur = QTimer(self)
         self.minuteur.timeout.connect(self._tic)
         QApplication.instance().aboutToQuit.connect(self._arreter)
+        restaurer_geometrie(self, "blast")
 
     def _bases(self, programme):
         """Bases du programme, la plus petite (la plus rapide) d'abord et par défaut."""
@@ -276,6 +279,7 @@ class DialogueBlast(QDialog):
                 return
             if choix == "annuler":
                 self.annuler()
+        memoriser_geometrie(self, "blast")
         super().done(resultat)
 
 

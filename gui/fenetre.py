@@ -3,7 +3,7 @@ from PySide6.QtGui import QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
                                QMessageBox, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
-                               QTextEdit, QCheckBox, QStackedWidget, QApplication)
+                               QTextEdit, QCheckBox, QStackedWidget, QApplication, QSplitter)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
@@ -20,7 +20,8 @@ from gui.trio import TrioMixin
 from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
-from gui.reglages import reglages as parametres
+from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as parametres
+from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.theme import CHOIX, appliquer_theme, police_mono
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
@@ -65,19 +66,24 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.accueil.setWordWrap(True)
         self.zone.addWidget(self.accueil)
 
-        resultats = QWidget()
-        disposition = QVBoxLayout(resultats)
-        disposition.setContentsMargins(0, 0, 0, 0)
-        self.figure = Figure(figsize=(5, 5))
+        # résultats : dotplot en haut, alignement texte en bas, séparés par une poignée
+        self.separateur = QSplitter(Qt.Vertical)
+        self.separateur.setChildrenCollapsible(False)
+        self.separateur.setHandleWidth(8)
+        self.figure = Figure(figsize=(5, 5), layout="tight")   # recalculé à chaque redimensionnement
         self.canvas = FigureCanvasQTAgg(self.figure)
-        disposition.addWidget(self.canvas, 1)
+        self.canvas.setMinimumHeight(120)
+        self.separateur.addWidget(self.canvas)
 
         self.sortie = QTextEdit()
         self.sortie.setReadOnly(True)
         self.sortie.setFont(police_mono())
-        self.sortie.setMaximumHeight(180)
-        disposition.addWidget(self.sortie)
-        self.zone.addWidget(resultats)
+        self.sortie.setLineWrapMode(QTextEdit.NoWrap)      # défilement horizontal
+        self.sortie.setMinimumHeight(self.sortie.fontMetrics().lineSpacing() * 6 + 16)
+        self.separateur.addWidget(self.sortie)
+        self.separateur.setStretchFactor(0, 3)
+        self.separateur.setStretchFactor(1, 2)
+        self.zone.addWidget(self.separateur)
         layout.addWidget(self.zone, 1)
 
         # barre d'état : messages temporaires à gauche, état permanent à droite
@@ -89,6 +95,40 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self._occupe = False
         self.accession.textChanged.connect(self.maj_etat)
         self.maj_etat()
+        self._restaurer_disposition()
+
+    # ---------- disposition (tailles mémorisées entre deux lancements) ----------
+    def _restaurer_disposition(self):
+        if not restaurer_geometrie(self, "fenetre"):
+            self.resize(980, 820)
+        try:
+            tailles = lire_tailles(parametres().value("fenetre/separateur"))
+        except Exception:
+            tailles = None
+        self._tailles_normales = tailles or tailles_initiales(1000)
+        self.separateur.setSizes(self._tailles_normales)
+
+    def _memoriser_disposition(self):
+        memoriser_geometrie(self, "fenetre")
+        tailles = self._tailles_normales if self.canvas.isHidden() else self.separateur.sizes()
+        if lire_tailles(tailles):
+            try:
+                parametres().setValue("fenetre/separateur", ecrire_tailles(tailles))
+            except Exception:
+                pass
+
+    def agrandir_resultat(self):
+        """Le texte du résultat occupe toute la zone centrale (dotplot masqué)."""
+        if not self.canvas.isHidden():
+            self._tailles_normales = self.separateur.sizes()
+            self.canvas.hide()
+        self.zone.setCurrentIndex(1)
+
+    def retablir_disposition(self):
+        """Dotplot réaffiché, partage 60/40."""
+        self.canvas.show()
+        total = sum(self.separateur.sizes()) or self.separateur.height()
+        self.separateur.setSizes(tailles_initiales(total))
 
     def _cadre_sequences(self):
         cadre = QGroupBox("Séquences")
@@ -230,10 +270,16 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         cours = barre.addMenu("A&pprendre")
         ajouter(cours, "cours", "Outils du &cours…", self.ouvrir_cours)
 
-        affichage = barre.addMenu("Affic&hage").addMenu("&Thème")
+        affichage = barre.addMenu("Affic&hage")
+        ajouter(affichage, "agrandir", "&Agrandir le résultat", self.agrandir_resultat,
+                "Ctrl+Shift+R")
+        ajouter(affichage, "retablir", "&Rétablir la disposition", self.retablir_disposition,
+                "Ctrl+0")
+        affichage.addSeparator()
+        themes = affichage.addMenu("&Thème")
         groupe = QActionGroup(self)
         for cle, texte in CHOIX.items():
-            action = affichage.addAction(texte)
+            action = themes.addAction(texte)
             action.setCheckable(True)
             action.setChecked(cle == self.choix_theme)
             action.triggered.connect(lambda _=False, c=cle: self.changer_theme(c))
@@ -306,6 +352,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.actions["ncbi"].setEnabled(libre)
         self.actions["export_dotplot"].setEnabled(bool(self.figure.axes))
         alignement = bool(getattr(self, "dernier", None))
+        self.actions["agrandir"].setEnabled(self.zone.currentIndex() == 1)
         self.actions["export_texte"].setEnabled(alignement)
         self.actions["export_fasta"].setEnabled(alignement)
         self._maj_barre_etat()
@@ -350,6 +397,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
     def closeEvent(self, event):
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
+        self._memoriser_disposition()
         event.accept()
 
     def tracer(self):
@@ -371,9 +419,11 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
                     self._afficher_dotplot, a, b, self.spin.value(), self.seuil.value())
 
     def _afficher_dotplot(self, matrice):
+        if self.canvas.isHidden():          # résultat agrandi : on réaffiche le dotplot
+            self.canvas.show()
+            self.separateur.setSizes(self._tailles_normales)
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
-        self.figure.tight_layout()          # sinon l'étiquette de l'axe x est coupée
         self.canvas.draw()
         self.etat_resultat.setText("Dernier : dotplot {}/{} ({} vs {})".format(*self.k_dot, *self.noms_dot))
         self.zone.setCurrentIndex(1)

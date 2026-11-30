@@ -122,10 +122,10 @@ def page_hydro(dialogue):
     layout.addLayout(ligne)
     figure = Figure(figsize=(5, 3))
     canvas = FigureCanvasQTAgg(figure)
-    layout.addWidget(canvas, 1)
+    layout.addWidget(canvas, 3)
     sortie = _zone_texte()
-    sortie.setMaximumHeight(110)
-    layout.addWidget(sortie)
+    sortie.setMinimumHeight(sortie.fontMetrics().lineSpacing() * 4 + 16)
+    layout.addWidget(sortie, 1)
 
     def tracer():
         entree = dialogue._sequence(cible.currentText())

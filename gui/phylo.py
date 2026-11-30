@@ -140,12 +140,12 @@ class PagePhylo(QWidget):
         layout.addWidget(self.etat)
         self.figure = Figure(figsize=(5, 3))
         self.canvas = FigureCanvasQTAgg(self.figure)
-        layout.addWidget(self.canvas, 1)
+        layout.addWidget(self.canvas, 3)
         self.sortie = QPlainTextEdit()
         self.sortie.setReadOnly(True)
         self.sortie.setFont(police_mono())
-        self.sortie.setMaximumHeight(150)
-        layout.addWidget(self.sortie)
+        self.sortie.setMinimumHeight(self.sortie.fontMetrics().lineSpacing() * 4 + 16)
+        layout.addWidget(self.sortie, 1)
         self._maj_etat()
 
     # ---------- sources ----------

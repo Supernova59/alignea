@@ -20,3 +20,20 @@ def reglages():
                 nouveaux.setValue(cle, anciens.value(cle))
             nouveaux.sync()
     return nouveaux
+
+
+def restaurer_geometrie(fenetre, cle):
+    """Restaure la taille et la position mémorisées sous « cle/geometrie » ;
+    False si rien n'est mémorisé ou si la valeur est illisible."""
+    try:
+        geometrie = reglages().value(f"{cle}/geometrie")
+        return geometrie is not None and bool(fenetre.restoreGeometry(geometrie))
+    except Exception:
+        return False
+
+
+def memoriser_geometrie(fenetre, cle):
+    try:
+        reglages().setValue(f"{cle}/geometrie", fenetre.saveGeometry())
+    except Exception:
+        pass

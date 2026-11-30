@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabe
 from core.comparaison import choisir_bareme
 from core.motifs import chercher_motif
 from core.significativite import significativite
+from gui.reglages import memoriser_geometrie, restaurer_geometrie
 from gui.travailleur import Travailleur
 
 
@@ -34,6 +35,7 @@ class DialogueOutils(QDialog):
         from gui.phylo import page_phylo
         onglets.addTab(page_phylo(self), "Phylogénie")
         QVBoxLayout(self).addWidget(onglets)
+        restaurer_geometrie(self, "outils")
 
     # ---------- utilitaires ----------
     def _sequence(self, cle):
@@ -152,6 +154,7 @@ class DialogueOutils(QDialog):
             page = getattr(self, nom, None)
             if page is not None:
                 page.attendre()
+        memoriser_geometrie(self, "outils")
         super().done(resultat)
 
 
