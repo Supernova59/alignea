@@ -1,3 +1,5 @@
+import os
+
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QFontDatabase
@@ -174,6 +176,8 @@ class PageMSA(QWidget):
         btn_charger = QPushButton("Charger un multi-FASTA…")
         btn_charger.clicked.connect(self.charger)
         self.avec_ab = QCheckBox("Ajouter A et B")
+        self.avec_ab.toggled.connect(self._maj_etat)
+        self.nom_fichier = None
         self.btn_aligner = QPushButton("Aligner")
         self.btn_aligner.clicked.connect(self.aligner)
         self.btn_export = QPushButton("Exporter FASTA…")
@@ -182,10 +186,8 @@ class PageMSA(QWidget):
             ligne.addWidget(w)
         ligne.addStretch(1)
         layout.addLayout(ligne)
-        programme = trouver_programme()
-        self.etat = QLabel("Fichier : (rien chargé) | programme : "
-                           + (programme if programme else
-                              "introuvable — sudo apt install clustalo"))
+        self.etat = QLabel()
+        self._maj_etat()
         layout.addWidget(self.etat)
         self.sortie = _zone_texte()
         layout.addWidget(self.sortie)
@@ -199,8 +201,18 @@ class PageMSA(QWidget):
         except Exception as e:
             QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
             return
-        self.etat.setText(f"Fichier : {len(self.entrees)} séquence(s) | "
-                          f"programme : {trouver_programme() or 'introuvable'}")
+        self.nom_fichier = os.path.basename(chemin)
+        self._maj_etat()
+
+    def _maj_etat(self):
+        sources = []
+        if self.nom_fichier:
+            sources.append(f"{self.nom_fichier} ({len(self.entrees)} séquence(s))")
+        if self.avec_ab.isChecked():
+            sources.append("séquences A et B")
+        programme = trouver_programme() or "introuvable — sudo apt install clustalo"
+        self.etat.setText(f"Source : {' + '.join(sources) or '(rien)'} | "
+                          f"programme : {programme}")
 
     def _toutes(self):
         seqs = list(self.entrees)
