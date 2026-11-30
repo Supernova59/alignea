@@ -10,11 +10,37 @@ Résultat : dist/Seqora/Seqora.exe, avec à côté :
 Le bot Discord (bot/, discord.py) n'est pas inclus.
 """
 import shutil
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 RACINE = Path(SPECPATH)
+sys.path.insert(0, str(RACINE))
+from core.version import LICENCE, NOM, VERSION, version_tuple  # noqa: E402
+
+# propriétés de Seqora.exe (clic droit > Propriétés > Détails), depuis core/version.py ;
+# versioninfo dépend de pefile, installé avec PyInstaller sous Windows seulement
+INFOS_VERSION = None
+if sys.platform == "win32":
+    from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo,
+                                                     StringStruct, StringTable, VarFileInfo,
+                                                     VarStruct, VSVersionInfo)
+    INFOS_VERSION = VSVersionInfo(
+        ffi=FixedFileInfo(filevers=version_tuple(), prodvers=version_tuple()),
+        kids=[
+            StringFileInfo([StringTable("040C04B0", [
+                StringStruct("ProductName", NOM),
+                StringStruct("FileDescription", f"{NOM} - bio-informatique"),
+                StringStruct("FileVersion", VERSION),
+                StringStruct("ProductVersion", VERSION),
+                StringStruct("OriginalFilename", f"{NOM}.exe"),
+                StringStruct("LegalCopyright", f"Copyright (C) 2026 Noé - {LICENCE}"),
+            ])]),
+            VarFileInfo([VarStruct("Translation", [0x040C, 1200])]),
+        ],
+    )
+
 ICONE = RACINE / "assets" / "seqora.ico"
 
 # Biopython lit des fichiers de données à l'exécution : matrices BLOSUM/PAM
@@ -63,6 +89,7 @@ exe = EXE(
     name="Seqora",
     console=False,               # application fenêtrée, sans console
     icon=str(ICONE) if ICONE.exists() else None,
+    version=INFOS_VERSION,
     upx=False,                   # UPX augmente les faux positifs antivirus
     debug=False,
     strip=False,

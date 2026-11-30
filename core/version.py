@@ -1,0 +1,20 @@
+"""Identité de Seqora : une seule source pour la version (reprise par la fenêtre
+« À propos », seqora.spec pour les propriétés de Seqora.exe, et le bot Discord)."""
+NOM = "Seqora"
+VERSION = "0.1.0"
+LICENCE = "GPL-3.0-or-later"
+DEPOT = "https://github.com/Supernova59/bioapp"
+
+AVERTISSEMENTS = (
+    "Outil pédagogique et exploratoire, pas un outil de diagnostic.",
+    "Méthodes simplifiées : ORF par premier ATG, E-value approchée (K et λ fixes), "
+    "Jukes-Cantor sur ADN uniquement, UPGMA suppose une horloge moléculaire.",
+    "Aucune télémétrie. Seuls NCBI (recherche, BLAST) et Discord (présence, si activée) "
+    "sont contactés.",
+)
+
+
+def version_tuple(version=VERSION):
+    """(majeur, mineur, correctif, 0) pour les propriétés de fichier Windows."""
+    parties = [int(p) for p in version.split(".")]
+    return tuple((parties + [0, 0, 0, 0])[:4])

@@ -20,13 +20,15 @@ from discord import app_commands
 
 from bot import format as fmt
 from core.blast import Annulation, lancer_blast
+from core.version import NOM, VERSION
 
 log = logging.getLogger("seqora.bot")
 
 
 class Bot(discord.Client):
     def __init__(self):
-        super().__init__(intents=discord.Intents.default())
+        super().__init__(intents=discord.Intents.default(),
+                         activity=discord.Game(f"{NOM} {VERSION}"))
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
@@ -211,6 +213,7 @@ def main():
     if not token:
         sys.exit("DISCORD_BOT_TOKEN n'est pas défini (export DISCORD_BOT_TOKEN=...).")
     logging.basicConfig(level=logging.INFO)
+    log.info("bot %s %s", NOM, VERSION)
     bot.run(token, log_handler=None)
 
 

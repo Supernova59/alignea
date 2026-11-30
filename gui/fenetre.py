@@ -13,8 +13,10 @@ from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.chemins import icone_application
+from core.version import NOM
 from core.ncbi import telecharger_fasta
 from core.sequences import complement_inverse
+from gui.apropos import AProposMixin
 from gui.exports import ExportMixin
 from gui.didactique import CoursMixin
 from gui.blast import BlastMixin
@@ -36,12 +38,12 @@ ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.
            "le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie, cours…).")
 
 
-class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
+class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
     def __init__(self, presence=None):
         super().__init__()
         self.presence = presence
         self.tache = None
-        self.setWindowTitle("Seqora")
+        self.setWindowTitle(NOM)
         # icône de toutes les fenêtres (principale et outils) ; assets/ est embarqué par seqora.spec
         QApplication.instance().setWindowIcon(QIcon(str(icone_application())))
         self.choix_theme = parametres().value("theme", "systeme")
@@ -243,7 +245,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.seuil.setValue(seuil)
 
     def _creer_menus(self):
-        """Barre de menu : Fichier, Exporter, Analyses, Affichage. self.actions[nom] → QAction."""
+        """Barre de menu : Fichier, Exporter, Analyses, Affichage, Aide. self.actions[nom] → QAction."""
         self.actions = {}
 
         def ajouter(menu, nom, texte, slot, raccourci=None):
@@ -290,6 +292,9 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             action.triggered.connect(lambda _=False, c=cle: self.changer_theme(c))
             groupe.addAction(action)
             self.actions[f"theme_{cle}"] = action
+
+        aide = barre.addMenu("Aid&e")
+        ajouter(aide, "apropos", f"À &propos de {NOM}…", self.ouvrir_apropos)
 
     def ouvrir_analyse(self, cle):
         """Ouvre (ou ramène devant) le dialogue de l'entrée `cle`, sur le bon onglet."""
@@ -407,7 +412,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.statut("Analyse de séquences")
         QMessageBox.warning(self, "Erreur", message)
 
-    FENETRES_OUTILS = ("_blast", "_outils", "_trio", "_cours", "_demo")
+    FENETRES_OUTILS = ("_blast", "_outils", "_trio", "_cours", "_demo", "_apropos")
 
     def closeEvent(self, event):
         """Fermer la fenêtre principale ferme toutes les fenêtres d'outils (qui n'ont pas
