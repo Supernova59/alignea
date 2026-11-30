@@ -78,3 +78,24 @@ def test_orf_seuil_et_proteine(tmp_path, capsys):
     assert "s1 : 0 ORF" in capsys.readouterr().out
     p = _fasta(tmp_path, "p.fa", ("p", "MKVLWQE"))
     assert main(["orf", p]) == 1
+
+
+# ---------------------------------------------------------------- motif
+def test_motif_prosite(tmp_path, capsys):
+    f = _fasta(tmp_path, "p.fa", ("prot", "AACAGCWWCKKC"))
+    assert main(["motif", f, "C-x(2,3)-C"]) == 0
+    sortie = capsys.readouterr().out
+    assert "prot : 3 occurrence(s)" in sortie
+    assert "+ 3-6  CAGC\n  + 6-9  CWWC\n  + 9-12  CKKC" in sortie
+
+
+def test_motif_deux_brins(tmp_path, capsys):
+    f = _fasta(tmp_path, "a.fa", ("adn", "GAATTCTTTT"))
+    assert main(["motif", f, "A-A-A-A", "--deux-brins"]) == 0
+    sortie = capsys.readouterr().out
+    assert "- 7-10  AAAA" in sortie
+
+
+def test_motif_invalide(tmp_path, capsys):
+    f = _fasta(tmp_path, "p.fa", ("prot", "ACDE"))
+    assert main(["motif", f, "C-x(2,3"]) == 1

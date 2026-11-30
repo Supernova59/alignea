@@ -10,6 +10,7 @@ from core.annotation import chercher_orfs
 from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
 from core.genbank import lire_sequences
+from core.motifs import chercher_motif
 
 
 def _sequences(chemin):
@@ -81,8 +82,26 @@ def _parser_orf(sous):
     p.set_defaults(func=cmd_orf)
 
 
+# ---------------------------------------------------------------- motif
+def cmd_motif(args):
+    for ident, seq in _sequences(args.fichier):
+        deux = args.deux_brins and type_sequence(seq) == "nucleotide"
+        trouves = chercher_motif(seq, args.motif, deux_brins=deux)
+        print(f"{ident} : {len(trouves)} occurrence(s) de {args.motif}")
+        for t in trouves:
+            print(f"  {t['brin']} {t['debut']}-{t['fin']}  {t['sequence']}")
+
+
+def _parser_motif(sous):
+    p = sous.add_parser("motif", help="chercher un motif Prosite, ex. \"C-x(2,4)-C\"")
+    p.add_argument("fichier")
+    p.add_argument("motif", help="motif au format Prosite")
+    p.add_argument("--deux-brins", action="store_true", help="ADN : aussi le complément inverse")
+    p.set_defaults(func=cmd_motif)
+
+
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align, _parser_orf)
+SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif)
 
 
 def construire_parser():
