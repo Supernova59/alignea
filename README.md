@@ -30,6 +30,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
     python bioapp_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
     python bioapp_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
     python bioapp_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
+    python bioapp_cli.py n50 contigs.fasta
 
 `python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 

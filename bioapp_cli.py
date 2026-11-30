@@ -9,7 +9,7 @@ from core.alignement import aligner_complet, type_sequence
 from core.annotation import chercher_orfs
 from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
-from core.fastq import contenu_gc, lire_fastq, nettoyer, vers_fastq
+from core.fastq import contenu_gc, lire_fastq, nettoyer, statistiques_assemblage, vers_fastq
 from core.genbank import lire_sequences
 from core.motifs import chercher_motif
 from core.stats import evalue, pvalue, score_en_bits
@@ -157,8 +157,23 @@ def _parser_fastq_clean(sous):
     p.set_defaults(func=cmd_fastq_clean)
 
 
+# ---------------------------------------------------------------- n50
+def cmd_n50(args):
+    st = statistiques_assemblage([len(s) for _, s in _sequences(args.fichier)])
+    print(f"contigs : {st['contigs']} | total : {st['total']} pb")
+    print(f"plus long : {st['plus_long']} | plus court : {st['plus_court']}")
+    print(f"N50 : {st['N50']} | L50 : {st['L50']}")
+
+
+def _parser_n50(sous):
+    p = sous.add_parser("n50", help="N50 / L50 d'un FASTA de contigs")
+    p.add_argument("fichier")
+    p.set_defaults(func=cmd_n50)
+
+
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue, _parser_fastq_clean)
+SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue, _parser_fastq_clean,
+                  _parser_n50)
 
 
 def construire_parser():

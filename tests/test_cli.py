@@ -148,3 +148,18 @@ def test_fastq_clean_sans_sortie(tmp_path, capsys):
     sortie = capsys.readouterr().out
     assert "reads : 1 -> 1" in sortie and "GC après nettoyage : 50.0 %" in sortie
     assert "FASTQ écrit" not in sortie
+
+
+# ---------------------------------------------------------------- n50
+def test_n50(tmp_path, capsys):
+    # 80 + 70 = 150 >= 300 / 2 -> N50 = 70, L50 = 2
+    f = _fasta(tmp_path, "c.fa", *[(f"c{i}", "A" * n) for i, n in enumerate((50, 80, 30, 70, 40, 30))])
+    assert main(["n50", f]) == 0
+    sortie = capsys.readouterr().out
+    assert "contigs : 6 | total : 300 pb" in sortie and "N50 : 70 | L50 : 2" in sortie
+
+
+def test_n50_fichier_vide(tmp_path, capsys):
+    f = tmp_path / "vide.fa"
+    f.write_text("")
+    assert main(["n50", str(f)]) == 1
