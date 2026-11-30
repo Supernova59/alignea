@@ -3,6 +3,7 @@ pas de discord), testées dans tests/test_bot_format.py.
 Chaque fonction texte_* lève ValueError avec un message lisible si l'entrée est invalide."""
 from core.alignement import aligner_complet, type_sequence
 from core.annotation import chercher_orfs
+from core.blast import PROGRAMMES as PROGRAMMES_BLAST
 from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement
 from core.fasta import lire_fasta_texte
@@ -14,6 +15,10 @@ MAX_ALIGN = 5_000              # par séquence (alignement en O(n·m))
 MAX_ORF = 1_000_000            # par séquence
 MAX_FICHIER = 5_000_000        # octets d'un fichier joint
 MODES = {"global": "global", "local": "local", "semi": "semi-global"}
+MAX_BLAST = 10_000             # résidus envoyés au NCBI depuis le bot
+# toutes les bases proposées par core.blast, dans l'ordre (la validité selon le programme
+# est vérifiée par core.blast.lancer_blast)
+BASES_BLAST = tuple(dict.fromkeys(b for bases in PROGRAMMES_BLAST.values() for b in bases))
 
 
 def bloc_code(texte, limite=LIMITE_MESSAGE):
@@ -94,3 +99,35 @@ def texte_n50(texte):
     return (f"contigs : {st['contigs']} | total : {st['total']} pb\n"
             f"plus long : {st['plus_long']} | plus court : {st['plus_court']}\n"
             f"N50 : {st['N50']} | L50 : {st['L50']}")
+
+
+def sequence_blast(texte):
+    """Séquence unique à envoyer au BLAST (FASTA ou brute), avec contrôle de taille."""
+    sequences = lire_entree(texte, MAX_BLAST)
+    if len(sequences) > 1:
+        raise ValueError(f"une seule séquence par BLAST ({len(sequences)} trouvées)")
+    return sequences[0][1]
+
+
+def _court(texte, largeur):
+    return texte if len(texte) <= largeur else texte[:largeur - 1] + "…"
+
+
+def description_courte(titre):
+    """Nom principal d'un titre de hit (« RecName: Full=X; Short=Y » de SwissProt → « X »)."""
+    if titre.startswith("RecName: Full="):
+        titre = titre[len("RecName: Full="):].split(";")[0]
+    return titre.strip()
+
+
+def texte_blast(hits, programme, base, largeur=30):
+    """Tableau compact des hits de core.blast.analyser_xml."""
+    entete = f"{programme} contre {base} : {len(hits)} hit(s)"
+    if not hits:
+        return entete + "\naucun hit significatif"
+    lignes = [entete, "",
+              f"{'accession':<14}{'description':<{largeur + 1}}{'E-value':>9} {'ident':>6} {'couv':>5}"]
+    for h in hits:
+        lignes.append(f"{_court(h['accession'], 13):<14}{_court(description_courte(h['titre']), largeur):<{largeur + 1}}"
+                      f"{h['evalue']:>9.2g} {h['identite']:>5.1f}% {h['couverture']:>4.0f}%")
+    return "\n".join(lignes)

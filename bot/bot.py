@@ -11,11 +11,14 @@ import io
 import logging
 import os
 import sys
+import time
+import urllib.error
 
 import discord
 from discord import app_commands
 
 from bot import format as fmt
+from core.blast import lancer_blast
 
 log = logging.getLogger("bioapp.bot")
 
@@ -56,6 +59,11 @@ async def _repondre(interaction, calcul, *args, defere=True, joint=None):
         log.exception("échec de %s", calcul.__name__)
         await envoyer("Erreur interne pendant le calcul.", ephemeral=True)
         return
+    await _envoyer_texte(envoyer, texte)
+
+
+async def _envoyer_texte(envoyer, texte):
+    """Bloc de code ; pièce jointe avec le texte complet s'il dépasse la limite Discord."""
     message, tronque = fmt.bloc_code(texte)
     if tronque:
         fichier = discord.File(io.BytesIO(texte.encode("utf-8")), filename="resultat.txt")
@@ -103,6 +111,93 @@ async def cmd_align(interaction: discord.Interaction, sequence_a: str, sequence_
 @app_commands.describe(fichier="FASTA des contigs")
 async def cmd_n50(interaction: discord.Interaction, fichier: discord.Attachment):
     await _repondre(interaction, fmt.texte_n50, joint=fichier)
+
+
+# ---------------------------------------------------------------- BLAST (serveurs du NCBI)
+# Règles d'usage du NCBI : pas plus d'une requête toutes les 10 s depuis une même machine.
+# La pause est donc globale au bot ; en plus, un seul BLAST à la fois par utilisateur.
+BLAST_DELAI = 300              # secondes avant d'abandonner l'attente du NCBI
+BLAST_PAUSE = 10               # secondes minimum entre deux soumissions
+_blast_en_cours = set()        # utilisateurs ayant un BLAST en cours (thread encore actif)
+_blast_tour = asyncio.Lock()   # sérialise les soumissions pour respecter BLAST_PAUSE
+_blast_dernier = float("-inf")
+
+
+async def _attendre_tour_blast():
+    global _blast_dernier
+    async with _blast_tour:
+        attente = _blast_dernier + BLAST_PAUSE - time.monotonic()
+        if attente > 0:
+            await asyncio.sleep(attente)
+        _blast_dernier = time.monotonic()
+
+
+def _fin_blast(utilisateur):
+    """Libère l'utilisateur quand le thread BLAST se termine vraiment (même après un timeout)."""
+    def rappel(tache):
+        _blast_en_cours.discard(utilisateur)
+        if not tache.cancelled() and tache.exception():
+            log.info("BLAST de %s terminé en erreur : %r", utilisateur, tache.exception())
+    return rappel
+
+
+@bot.tree.command(name="blast", description="BLAST au NCBI (environ une minute d'attente)")
+@app_commands.describe(sequence="séquence collée (brute ou FASTA)", fichier="ou un FASTA joint",
+                       programme="programme BLAST", base="banque interrogée (défaut selon le programme)",
+                       hits="nombre de hits affichés")
+@app_commands.choices(
+    programme=[app_commands.Choice(name=p, value=p) for p in fmt.PROGRAMMES_BLAST],
+    base=[app_commands.Choice(name=b, value=b) for b in fmt.BASES_BLAST])
+async def cmd_blast(interaction: discord.Interaction, programme: str,
+                    sequence: str | None = None, fichier: discord.Attachment | None = None,
+                    base: str | None = None, hits: app_commands.Range[int, 1, 10] = 5):
+    utilisateur = interaction.user.id
+    if utilisateur in _blast_en_cours:
+        await interaction.response.send_message(
+            "Tu as déjà un BLAST en cours : attends sa fin avant d'en lancer un autre.",
+            ephemeral=True)
+        return
+    _blast_en_cours.add(utilisateur)
+    tache = None
+    try:
+        await interaction.response.defer(thinking=True)
+        try:
+            texte = await _texte_joint(fichier) if fichier else (sequence or "")
+            seq = fmt.sequence_blast(texte)
+            await _attendre_tour_blast()
+            tache = asyncio.ensure_future(
+                asyncio.to_thread(lancer_blast, seq, programme, base, maximum=hits))
+            tache.add_done_callback(_fin_blast(utilisateur))
+            resultats = await asyncio.wait_for(asyncio.shield(tache), BLAST_DELAI)
+        except ValueError as e:          # entrée invalide, ou erreur renvoyée par le NCBI
+            await interaction.followup.send(f"Erreur : {e}", ephemeral=True)
+            return
+        except asyncio.TimeoutError:
+            await interaction.followup.send(
+                f"Le NCBI n'a pas répondu en {BLAST_DELAI // 60} minutes (serveurs surchargés ?). "
+                "Réessaie plus tard ; tu pourras relancer dès que la requête aura abouti côté NCBI.",
+                ephemeral=True)
+            return
+        except (urllib.error.URLError, OSError) as e:
+            log.warning("NCBI injoignable : %r", e)
+            await interaction.followup.send(
+                "Impossible de joindre le NCBI (réseau ou serveur indisponible). Réessaie plus tard.",
+                ephemeral=True)
+            return
+        except RuntimeError as e:        # réponse NCBI qui n'est pas un XML BLAST
+            log.warning("réponse BLAST illisible : %s", e)
+            await interaction.followup.send(
+                "Le NCBI a renvoyé une réponse illisible. Réessaie plus tard.", ephemeral=True)
+            return
+        except Exception:
+            log.exception("échec de /blast")
+            await interaction.followup.send("Erreur interne pendant le BLAST.", ephemeral=True)
+            return
+        await _envoyer_texte(interaction.followup.send,
+                             fmt.texte_blast(resultats, programme, base or fmt.PROGRAMMES_BLAST[programme][0]))
+    finally:
+        if tache is None:                # le thread n'a pas démarré : libérer tout de suite
+            _blast_en_cours.discard(utilisateur)
 
 
 def main():

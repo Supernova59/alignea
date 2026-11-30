@@ -74,7 +74,19 @@ def test_lancer_blast_avec_faux_qblast(monkeypatch):
 def test_lancer_blast_validations():
     cas = [("MSHYIELTEENFES", "blastz", None), ("MSHYIELTEENFES", "blastp", "nt"),
            ("MSHY", "blastp", None), ("ACGTACGTACGT", "blastp", None),
-           ("MSHYIELTEENFES", "blastn", None), ("MSHYIELTEENFES", "blastx", None)]
+           ("MSHYIELTEENFES", "blastn", None), ("MSHYIELTEENFES", "blastx", None),
+           ("ACGTACGTACGT", "tblastn", None), ("MSHYIELTEENFES", "tblastx", None),
+           ("MSHYIELTEENFES", "tblastn", "swissprot")]
     for sequence, programme, base in cas:
         with pytest.raises(ValueError):
             blast.lancer_blast(sequence, programme, base)
+
+
+def test_lancer_tblastn_tblastx(monkeypatch):
+    appels = []
+    monkeypatch.setattr(blast.NCBIWWW, "qblast",
+                        lambda *a, **kw: appels.append(a) or io.StringIO(_xml(DEUX_HITS)))
+    blast.lancer_blast("MSHYIELTEENFES", programme="tblastn")
+    blast.lancer_blast("ACGTACGTACGTAA", programme="tblastx", base="refseq_rna")
+    assert appels == [("tblastn", "nt", "MSHYIELTEENFES"),
+                      ("tblastx", "refseq_rna", "ACGTACGTACGTAA")]

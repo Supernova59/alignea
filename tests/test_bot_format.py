@@ -1,9 +1,11 @@
 import subprocess
 import sys
 from pathlib import Path
+import io
 
 import pytest
 
+from core.blast import analyser_xml
 from bot import format as fmt
 
 
@@ -79,3 +81,68 @@ def test_texte_n50():
     assert "N50 : 70 | L50 : 2" in fmt.texte_n50(fasta)
     with pytest.raises(ValueError):
         fmt.texte_n50("")
+
+
+# ---------------------------------------------------------------- blast
+# résultat BLAST XML d'exemple (format NCBI, deux hits, requête de 100 résidus)
+XML_BLAST = """<?xml version="1.0"?>
+<BlastOutput>
+  <BlastOutput_program>blastp</BlastOutput_program>
+  <BlastOutput_query-ID>Query_1</BlastOutput_query-ID>
+  <BlastOutput_query-def>requete</BlastOutput_query-def>
+  <BlastOutput_query-len>100</BlastOutput_query-len>
+  <BlastOutput_param><Parameters><Parameters_expect>0.01</Parameters_expect></Parameters></BlastOutput_param>
+  <BlastOutput_iterations><Iteration><Iteration_iter-num>1</Iteration_iter-num><Iteration_hits>
+    <Hit><Hit_num>1</Hit_num><Hit_id>sp|P10599|THIO_HUMAN</Hit_id>
+      <Hit_def>RecName: Full=Thioredoxin; Short=Trx; AltName: Full=ATL-derived factor</Hit_def>
+      <Hit_accession>P10599</Hit_accession><Hit_len>105</Hit_len><Hit_hsps><Hsp>
+        <Hsp_num>1</Hsp_num><Hsp_bit-score>200.3</Hsp_bit-score><Hsp_score>508</Hsp_score>
+        <Hsp_evalue>2.5e-60</Hsp_evalue><Hsp_query-from>1</Hsp_query-from><Hsp_query-to>100</Hsp_query-to>
+        <Hsp_hit-from>5</Hsp_hit-from><Hsp_hit-to>104</Hsp_hit-to>
+        <Hsp_identity>80</Hsp_identity><Hsp_positive>90</Hsp_positive><Hsp_gaps>0</Hsp_gaps>
+        <Hsp_align-len>100</Hsp_align-len><Hsp_qseq>MVK</Hsp_qseq><Hsp_hseq>MVK</Hsp_hseq>
+        <Hsp_midline>MVK</Hsp_midline></Hsp></Hit_hsps></Hit>
+    <Hit><Hit_num>2</Hit_num><Hit_id>sp|P0AA25|THIO_ECOLI</Hit_id>
+      <Hit_def>RecName: Full=Thioredoxin 1</Hit_def>
+      <Hit_accession>P0AA25</Hit_accession><Hit_len>109</Hit_len><Hit_hsps><Hsp>
+        <Hsp_num>1</Hsp_num><Hsp_bit-score>40.0</Hsp_bit-score><Hsp_score>92</Hsp_score>
+        <Hsp_evalue>1e-10</Hsp_evalue><Hsp_query-from>20</Hsp_query-from><Hsp_query-to>69</Hsp_query-to>
+        <Hsp_hit-from>10</Hsp_hit-from><Hsp_hit-to>59</Hsp_hit-to>
+        <Hsp_identity>25</Hsp_identity><Hsp_positive>35</Hsp_positive><Hsp_gaps>0</Hsp_gaps>
+        <Hsp_align-len>50</Hsp_align-len><Hsp_qseq>MSY</Hsp_qseq><Hsp_hseq>MSY</Hsp_hseq>
+        <Hsp_midline>MSY</Hsp_midline></Hsp></Hit_hsps></Hit>
+  </Iteration_hits></Iteration></BlastOutput_iterations>
+</BlastOutput>"""
+
+
+def test_texte_blast_sur_xml_exemple():
+    texte = fmt.texte_blast(analyser_xml(io.StringIO(XML_BLAST)), "blastp", "swissprot")
+    lignes = texte.splitlines()
+    assert lignes[0] == "blastp contre swissprot : 2 hit(s)"
+    assert lignes[2].split() == ["accession", "description", "E-value", "ident", "couv"]
+    assert lignes[3].split()[0] == "P10599" and lignes[3].split()[1] == "Thioredoxin"
+    assert lignes[3].split()[-3:] == ["2.5e-60", "80.0%", "100%"]
+    assert lignes[4].split()[-3:] == ["1e-10", "50.0%", "50%"]
+    assert len({len(l) for l in lignes[2:]}) == 1          # colonnes alignées
+    assert not fmt.bloc_code(texte)[1]                     # tient dans un message
+
+
+def test_description_courte():
+    assert fmt.description_courte("RecName: Full=Thioredoxin 1; Short=Trx-1") == "Thioredoxin 1"
+    assert fmt.description_courte("Homo sapiens TXN mRNA") == "Homo sapiens TXN mRNA"
+    long = fmt.texte_blast([{"accession": "X", "titre": "a" * 50, "evalue": 0.0,
+                             "identite": 100.0, "couverture": 100.0}], "blastn", "nt")
+    assert "a" * 29 + "…" in long and "a" * 31 not in long
+
+
+def test_texte_blast_vide():
+    assert fmt.texte_blast([], "blastn", "nt") == "blastn contre nt : 0 hit(s)\naucun hit significatif"
+
+
+def test_sequence_blast():
+    assert fmt.sequence_blast(">q\nmshy ielt\neenfes\n") == "MSHYIELTEENFES"
+    with pytest.raises(ValueError, match="une seule"):
+        fmt.sequence_blast(">a\nACGT\n>b\nACGT\n")
+    with pytest.raises(ValueError, match="maximum"):
+        fmt.sequence_blast("A" * (fmt.MAX_BLAST + 1))
+    assert "tblastx" in fmt.PROGRAMMES_BLAST and fmt.BASES_BLAST[:2] == ("nt", "refseq_rna")
