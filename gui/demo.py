@@ -1,16 +1,18 @@
 from pathlib import Path
 
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget,
                                QPlainTextEdit, QPushButton, QVBoxLayout)
 
-from gui.dialogues import avertir, message, unique
+from gui.dialogues import FenetreOutil, avertir, message, unique
 from gui.scenarios import SCENARIOS
 
 DOSSIER_DEMO = Path.home() / ".cache" / "seqora" / "demo"
 
 
-class DialogueDemo(QDialog):
+class DialogueDemo(FenetreOutil):
     """Charge un scénario de test dans la fenêtre principale et le lance."""
+
+    CLE_GEOMETRIE = "demo"
 
     def __init__(self, fenetre):
         super().__init__(fenetre)

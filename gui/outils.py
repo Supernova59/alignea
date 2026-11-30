@@ -1,13 +1,12 @@
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                                QLineEdit, QPlainTextEdit, QPushButton,
                                QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from core.comparaison import choisir_bareme
 from core.motifs import chercher_motif
 from core.significativite import significativite
-from gui.dialogues import avertir, message, unique
-from gui.reglages import memoriser_geometrie, restaurer_geometrie
+from gui.dialogues import FenetreOutil, avertir, message, unique
 from gui.travailleur import Travailleur
 
 
@@ -18,7 +17,9 @@ def _zone_texte():
     return zone
 
 
-class DialogueOutils(QDialog):
+class DialogueOutils(FenetreOutil):
+    CLE_GEOMETRIE = "outils"
+
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre
@@ -36,7 +37,6 @@ class DialogueOutils(QDialog):
         from gui.phylo import page_phylo
         onglets.addTab(page_phylo(self), "Phylogénie")
         QVBoxLayout(self).addWidget(onglets)
-        restaurer_geometrie(self, "outils")
 
     # ---------- utilitaires ----------
     def _sequence(self, cle):
@@ -150,7 +150,6 @@ class DialogueOutils(QDialog):
 
     def done(self, resultat):
         # seulement masqué (instance unique) : les calculs en cours continuent
-        memoriser_geometrie(self, "outils")
         super().done(resultat)
 
     def attendre(self):

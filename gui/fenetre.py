@@ -402,15 +402,27 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.statut("Analyse de séquences")
         QMessageBox.warning(self, "Erreur", message)
 
+    FENETRES_OUTILS = ("_blast", "_outils", "_trio", "_cours", "_demo")
+
     def closeEvent(self, event):
+        """Fermer la fenêtre principale ferme toutes les fenêtres d'outils (qui n'ont pas
+        de parent Qt). Une requête BLAST en cours : l'annuler et quitter, ou ne pas quitter."""
+        blast = getattr(self, "_blast", None)
+        if blast is not None and blast.occupe():
+            if blast.demander_fermeture(en_quittant=True) != "annuler":
+                event.ignore()
+                return
+            blast.annuler()
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
-        # dialogues (instances uniques, seulement masqués à la fermeture) : attendre
-        # leurs threads pour qu'aucun QThread ne soit détruit en cours d'exécution
-        for nom in ("_blast", "_outils", "_trio", "_cours", "_demo"):
-            dialogue = getattr(self, nom, None)
-            if dialogue is not None and hasattr(dialogue, "attendre"):
-                dialogue.attendre()
+        for nom in self.FENETRES_OUTILS:
+            fenetre_outil = getattr(self, nom, None)
+            if fenetre_outil is None:
+                continue
+            if fenetre_outil.isVisible():
+                fenetre_outil.close()           # mémorise sa taille et sa position
+            if hasattr(fenetre_outil, "attendre"):     # aucun QThread détruit en cours
+                fenetre_outil.attendre()
         self._memoriser_disposition()
         event.accept()
 

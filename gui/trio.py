@@ -11,7 +11,7 @@ from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
 from core.ncbi import telecharger_fasta
 from gui.couleurs import blocs_alignement, colorer_alignement
-from gui.dialogues import avertir, message, ramener, unique
+from gui.dialogues import FenetreOutil, avertir, independante, message, ramener, unique
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -31,7 +31,9 @@ def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_do
     return resultats, matrices
 
 
-class DialogueTrio(QDialog):
+class DialogueTrio(FenetreOutil):
+    CLE_GEOMETRIE = "trio"
+
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre
@@ -137,7 +139,7 @@ class DialogueTrio(QDialog):
         """Recherche par mot-clé (même page que « Annotation et recherche »), chargée en C."""
         if self.recherche is None:
             from gui.outils2 import PageNCBI
-            self.recherche = QDialog(self)
+            self.recherche = independante(QDialog())    # sans parent, gardée ici
             self.recherche.setWindowTitle("Rechercher la séquence C (NCBI)")
             self.recherche.resize(700, 450)
             self.page_recherche = PageNCBI(self, cibles=("C",),
@@ -243,9 +245,9 @@ class DialogueTrio(QDialog):
         return page
 
     def done(self, resultat):
-        # le dialogue est seulement masqué (instance unique) : les calculs continuent
+        # la fenêtre est seulement masquée (instance unique) : les calculs continuent
         if self.recherche is not None:
-            self.recherche.hide()
+            self.recherche.close()
         super().done(resultat)
 
     def attendre(self):

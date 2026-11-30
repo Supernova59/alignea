@@ -3,15 +3,14 @@ import time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox,
                                QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
                                QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout)
 
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
-from gui.dialogues import message, unique
-from gui.reglages import memoriser_geometrie, restaurer_geometrie
+from gui.dialogues import FenetreOutil, message, unique
 from gui.travailleur import Travailleur
 
 EVALUES = ["10", "1", "0.01", "1e-5", "1e-10"]
@@ -50,11 +49,13 @@ def _texte_alignement(h, largeur=60):
     return "\n".join(lignes)
 
 
-class DialogueBlast(QDialog):
+class DialogueBlast(FenetreOutil):
     """Une seule tâche est « suivie » à la fois (self.tache) ; une tâche annulée continue
     jusqu'à sa prochaine vérification d'annulation, son résultat est ignoré. Toutes les
     tâches restent référencées (self.en_vol) tant que leur thread tourne : aucun QThread
     n'est détruit en cours d'exécution."""
+
+    CLE_GEOMETRIE = "blast"
 
     def __init__(self, fenetre):
         super().__init__(fenetre)
@@ -128,7 +129,6 @@ class DialogueBlast(QDialog):
         self.minuteur = QTimer(self)
         self.minuteur.timeout.connect(self._tic)
         QApplication.instance().aboutToQuit.connect(self._arreter)
-        restaurer_geometrie(self, "blast")
 
     def _bases(self, programme):
         """Bases du programme, la plus petite (la plus rapide) d'abord et par défaut."""
@@ -263,16 +263,24 @@ class DialogueBlast(QDialog):
         for tache in list(self.en_vol):
             tache.wait((DELAI_RESEAU + 5) * 1000)
 
-    def demander_fermeture(self):
-        """'annuler', 'fond' ou 'rester' (méthode séparée pour les tests)."""
+    def demander_fermeture(self, en_quittant=False):
+        """'annuler', 'fond' ou 'rester' (méthode séparée pour les tests). En quittant
+        l'application, l'arrière-plan n'a plus de sens : annuler et quitter, ou rester."""
         boite = QMessageBox(QMessageBox.Question, "BLAST en cours",
                             "Une requête BLAST est en cours.", parent=self)
-        boite.setInformativeText("L'annuler, ou la laisser continuer en arrière-plan "
-                                 "(rouvre Analyses > BLAST pour voir le résultat) ?")
-        annuler = boite.addButton("Annuler la requête", QMessageBox.DestructiveRole)
-        fond = boite.addButton("Continuer en arrière-plan", QMessageBox.AcceptRole)
-        boite.addButton("Rester", QMessageBox.RejectRole)
-        boite.setDefaultButton(fond)
+        if en_quittant:
+            boite.setInformativeText("Quitter Seqora annule la requête.")
+            annuler = boite.addButton("Annuler la requête et quitter",
+                                      QMessageBox.DestructiveRole)
+            fond = None
+            boite.setDefaultButton(boite.addButton("Ne pas quitter", QMessageBox.RejectRole))
+        else:
+            boite.setInformativeText("L'annuler, ou la laisser continuer en arrière-plan "
+                                     "(rouvre Analyses > BLAST pour voir le résultat) ?")
+            annuler = boite.addButton("Annuler la requête", QMessageBox.DestructiveRole)
+            fond = boite.addButton("Continuer en arrière-plan", QMessageBox.AcceptRole)
+            boite.addButton("Rester", QMessageBox.RejectRole)
+            boite.setDefaultButton(fond)
         boite.setWindowModality(Qt.WindowModal)     # ne bloque que la fenêtre BLAST
         boite.exec()
         return {annuler: "annuler", fond: "fond"}.get(boite.clickedButton(), "rester")
@@ -284,7 +292,6 @@ class DialogueBlast(QDialog):
                 return
             if choix == "annuler":
                 self.annuler()
-        memoriser_geometrie(self, "blast")
         super().done(resultat)
 
 

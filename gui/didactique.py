@@ -1,17 +1,19 @@
 from PySide6.QtGui import QColor, QFontDatabase
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDoubleSpinBox,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget,
                                QVBoxLayout, QWidget)
 
 from core.pd import matrice_pd
 from core.stats import bareme_adn, bits_pour_evalue, evalue, pvalue
-from gui.dialogues import avertir, message, unique
+from gui.dialogues import FenetreOutil, avertir, message, unique
 
 LONGUEUR_MAX = 40   # au-delà, la matrice devient illisible
 
 
-class DialogueCours(QDialog):
+class DialogueCours(FenetreOutil):
+    CLE_GEOMETRIE = "cours"
+
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre
