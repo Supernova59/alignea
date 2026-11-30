@@ -5,6 +5,7 @@
 Résultat : dist/Seqora/Seqora.exe, avec à côté :
   _internal/   Python, Qt, numpy, matplotlib, Biopython…
   exemples/    FASTA de test (ouvrables depuis Fichier > Charger)
+  LICENSE, THIRD_PARTY_LICENSES.md
   tools/       où déposer clustalo.exe ou MAFFT (alignement multiple, facultatif)
 Le bot Discord (bot/, discord.py) n'est pas inclus.
 """
@@ -21,6 +22,8 @@ ICONE = RACINE / "assets" / "seqora.ico"
 datas = collect_data_files("Bio")
 # icône des fenêtres Qt (lue dans _internal/assets via core.chemins.icone_application)
 datas += [(str(RACINE / "assets" / "seqora.png"), "assets")]
+# licences aussi dans _internal/ (lisibles depuis l'application)
+datas += [(str(RACINE / "LICENSE"), "."), (str(RACINE / "THIRD_PARTY_LICENSES.md"), ".")]
 
 hiddenimports = (
     ["matplotlib.backends.backend_qtagg", "Bio.Entrez.Parser", "Bio.Blast.NCBIXML"]
@@ -77,6 +80,9 @@ coll = COLLECT(
 # À côté de Seqora.exe : exemples/ (accessibles à l'utilisateur) et tools/ (outils externes).
 DOSSIER = Path(DISTPATH) / "Seqora"
 shutil.copytree(RACINE / "exemples", DOSSIER / "exemples", dirs_exist_ok=True)
+# licences à côté de l'exe (donc dans le zip distribué)
+for licence in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
+    shutil.copy2(RACINE / licence, DOSSIER / licence)
 (DOSSIER / "tools").mkdir(exist_ok=True)
 (DOSSIER / "tools" / "LISEZ-MOI.txt").write_text(
     "Alignement multiple (facultatif) : déposez ici clustalo.exe (Clustal Omega)\n"
