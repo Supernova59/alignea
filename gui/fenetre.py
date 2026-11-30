@@ -1,9 +1,9 @@
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QFontDatabase, QKeySequence
+from PySide6.QtGui import QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
                                QMessageBox, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
-                               QTextEdit, QCheckBox, QStackedWidget)
+                               QTextEdit, QCheckBox, QStackedWidget, QApplication)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
@@ -20,6 +20,7 @@ from gui.trio import TrioMixin
 from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
+from gui.theme import CHOIX, appliquer_theme, police_mono
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
@@ -33,6 +34,11 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.presence = presence
         self.tache = None
         self.setWindowTitle("bioapp")
+        self.choix_theme = QSettings("bioapp", "bioapp").value("theme", "systeme")
+        if self.choix_theme not in CHOIX:
+            self.choix_theme = "systeme"
+        appliquer_theme(QApplication.instance(), self.choix_theme)
+        QApplication.instance().styleHints().colorSchemeChanged.connect(self._schema_systeme)
         self.seqs = {"A": None, "B": None}  # (identifiant, séquence)
         self.labels = {}
         self.types = {"A": None, "B": None}  # type_sequence mis en cache au chargement
@@ -66,7 +72,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
 
         self.sortie = QTextEdit()
         self.sortie.setReadOnly(True)
-        self.sortie.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        self.sortie.setFont(police_mono())
         self.sortie.setMaximumHeight(180)
         disposition.addWidget(self.sortie)
         self.zone.addWidget(resultats)
@@ -193,6 +199,25 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         cours = barre.addMenu("&Cours")
         ajouter(cours, "cours", "Outils du &cours…", self.ouvrir_cours)
 
+        affichage = barre.addMenu("Affic&hage").addMenu("&Thème")
+        groupe = QActionGroup(self)
+        for cle, texte in CHOIX.items():
+            action = affichage.addAction(texte)
+            action.setCheckable(True)
+            action.setChecked(cle == self.choix_theme)
+            action.triggered.connect(lambda _=False, c=cle: self.changer_theme(c))
+            groupe.addAction(action)
+            self.actions[f"theme_{cle}"] = action
+
+    def changer_theme(self, choix):
+        self.choix_theme = choix
+        QSettings("bioapp", "bioapp").setValue("theme", choix)
+        appliquer_theme(QApplication.instance(), choix)
+
+    def _schema_systeme(self, _schema):
+        if self.choix_theme == "systeme":   # suit le passage clair/sombre du système
+            appliquer_theme(QApplication.instance(), "systeme")
+
     def telecharger_menu(self):
         """Fichier > Télécharger : lance le téléchargement si une accession est saisie,
         sinon place le curseur dans le champ accession."""
@@ -316,6 +341,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
     def _afficher_dotplot(self, matrice):
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
+        self.figure.tight_layout()          # sinon l'étiquette de l'axe x est coupée
         self.canvas.draw()
         self.etat_resultat.setText("Dernier : dotplot k={} ({} vs {})".format(self.k_dot, *self.noms_dot))
         self.zone.setCurrentIndex(1)
