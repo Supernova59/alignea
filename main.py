@@ -2,12 +2,21 @@
 import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+from gui.erreurs import installer as installer_gestionnaire_erreurs
 from gui.fenetre import Fenetre
 from gui.presence import Presence
 from gui.verification import fichier_rapport, verifier
 
 rapport = fichier_rapport(sys.argv)     # --auto-verification FICHIER (voir gui/verification.py)
+if sys.platform == "win32":
+    # identité propre dans la barre des tâches (sinon icône et regroupement de python.exe)
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Seqora.App")
+    except Exception:
+        pass
 app = QApplication(sys.argv)
+installer_gestionnaire_erreurs()
 presence = None if rapport else Presence()
 if presence:
     presence.maj("Analyse de séquences")
