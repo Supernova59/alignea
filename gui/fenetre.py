@@ -21,14 +21,16 @@ from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
 from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as parametres
+from gui.dialogues import montrer_onglet
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
+from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.theme import CHOIX, appliquer_theme, police_mono
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
            "Fichier > Charger (Ctrl+O / Ctrl+Shift+O), ou un téléchargement NCBI ;\n"
-           "Analyses et Apprendre ouvrent les autres outils.")
+           "le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie, cours…).")
 
 
 class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
@@ -236,7 +238,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.seuil.setValue(seuil)
 
     def _creer_menus(self):
-        """Barre de menu : Fichier, Exporter, Analyses, Apprendre. self.actions[nom] → QAction."""
+        """Barre de menu : Fichier, Exporter, Analyses, Affichage. self.actions[nom] → QAction."""
         self.actions = {}
 
         def ajouter(menu, nom, texte, slot, raccourci=None):
@@ -262,13 +264,11 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         ajouter(export, "export_fasta", "Alignement (&FASTA)…", self.exporter_fasta)
 
         analyses = barre.addMenu("&Analyses")
-        ajouter(analyses, "outils", "A&nnotation et recherche…", self.ouvrir_outils)
-        ajouter(analyses, "trio", "&Comparer A/B/C…", self.ouvrir_trio)
-        ajouter(analyses, "blast", "&BLAST…", self.ouvrir_blast)
-        ajouter(analyses, "demo", "&Scénarios…", self.ouvrir_demo)
-
-        cours = barre.addMenu("A&pprendre")
-        ajouter(cours, "cours", "Outils du &cours…", self.ouvrir_cours)
+        for i, groupe in enumerate(GROUPES_ANALYSES):
+            if i:
+                analyses.addSeparator()
+            for cle, texte, _, _ in groupe:
+                ajouter(analyses, cle, texte, lambda c=cle: self.ouvrir_analyse(c))
 
         affichage = barre.addMenu("Affic&hage")
         ajouter(affichage, "agrandir", "&Agrandir le résultat", self.agrandir_resultat,
@@ -285,6 +285,14 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             action.triggered.connect(lambda _=False, c=cle: self.changer_theme(c))
             groupe.addAction(action)
             self.actions[f"theme_{cle}"] = action
+
+    def ouvrir_analyse(self, cle):
+        """Ouvre (ou ramène devant) le dialogue de l'entrée `cle`, sur le bon onglet."""
+        nom, onglet = cible_analyse(cle)
+        dialogue = getattr(self, f"ouvrir_{nom}")()
+        if onglet is not None:
+            montrer_onglet(dialogue.onglets, onglet)
+        return dialogue
 
     def changer_theme(self, choix):
         self.choix_theme = choix
