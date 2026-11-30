@@ -2,7 +2,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QFontDatabase
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QTabWidget, QTextEdit,
                                QVBoxLayout, QWidget)
@@ -16,8 +16,8 @@ from gui.travailleur import Travailleur
 MAX_CASES = 25_000_000
 
 
-def _calculer(sequences, mode, bareme, fenetre_dot):
-    resultats = comparer(sequences, mode=mode, **bareme)
+def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False):
+    resultats = comparer(sequences, mode=mode, matrice_auto=matrice_auto, **bareme)
     matrices = {}
     for r in resultats:
         a, b = sequences[r["a"]].upper(), sequences[r["b"]].upper()
@@ -45,6 +45,10 @@ class DialogueTrio(QDialog):
         self.label_c = QLabel("C : (rien chargé) — A et B viennent de la fenêtre principale")
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
+        self.chk_auto = QCheckBox("Matrice BLOSUM automatique (80/62/45 selon l'identité) "
+                                  "pour les protéines")
+        self.chk_auto.setToolTip("Premier alignement en BLOSUM62, puis réalignement avec "
+                                 "BLOSUM80 (≥ 70 %), BLOSUM62 (45–70 %) ou BLOSUM45 (< 45 %).")
         self.btn_go = QPushButton("Comparer")
         self.btn_go.clicked.connect(self.comparer)
         for w in (btn_c, self.label_c):
@@ -53,6 +57,7 @@ class DialogueTrio(QDialog):
         ligne.addWidget(self.mode)
         ligne.addWidget(self.btn_go)
         layout.addLayout(ligne)
+        layout.addWidget(self.chk_auto)
 
         self.onglets = QTabWidget()
         layout.addWidget(self.onglets, 1)
@@ -90,7 +95,7 @@ class DialogueTrio(QDialog):
         self.onglets.clear()
         self.onglets.addTab(QLabel("Calcul en cours…"), "Résumé")
         self.tache = Travailleur(_calculer, sequences, self.mode.currentText(),
-                                 bareme, self.fenetre.spin.value())
+                                 bareme, self.fenetre.spin.value(), self.chk_auto.isChecked())
         self.tache.termine.connect(self._fin)
         self.tache.echec.connect(self._echec)
         self.tache.start()
@@ -116,13 +121,16 @@ class DialogueTrio(QDialog):
         layout = QVBoxLayout(page)
         idx_meilleur = max(range(len(resultats)), key=lambda i: (resultats[i]["identite"], resultats[i]["score"]))
         meilleur = resultats[idx_meilleur]
-        table = QTableWidget(len(resultats), 4)
-        table.setHorizontalHeaderLabels(["Paire", "Score", "Identité (%)", "Colonnes"])
+        table = QTableWidget(len(resultats), 5)
+        table.setHorizontalHeaderLabels(["Paire", "Score", "Identité (%)", "Similarité (%)",
+                                         "Colonnes"])
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.horizontalHeader().setStretchLastSection(True)
         for i, r in enumerate(resultats):
             valeurs = [f"{r['a']}  vs  {r['b']}", f"{r['score']}",
-                       f"{r['identite']:.1f}", f"{len(r['ligne_a'])}"]
+                       f"{r['identite']:.1f}",
+                       "—" if r["similarite"] is None else f"{r['similarite']:.1f}",
+                       f"{len(r['ligne_a'])}"]
             for j, v in enumerate(valeurs):
                 item = QTableWidgetItem(v)
                 if i == idx_meilleur:
@@ -131,9 +139,15 @@ class DialogueTrio(QDialog):
                 table.setItem(i, j, item)
         table.resizeColumnsToContents()
         layout.addWidget(table)
+        # avec la matrice automatique, chaque paire peut avoir son propre barème
+        baremes = {r["bareme"] for r in resultats}
+        if len(baremes) == 1:
+            texte_bareme = resultats[0]["bareme"]
+        else:
+            texte_bareme = "\n".join(f"{r['a']} vs {r['b']} : {r['bareme']}" for r in resultats)
         layout.addWidget(QLabel(
             f"Paire la plus proche : {meilleur['a']} vs {meilleur['b']} "
-            f"({meilleur['identite']:.1f} % d'identité)\n" + ", ".join(f"{k}={v}" for k, v in resultats[0]['bareme'].items())))
+            f"({meilleur['identite']:.1f} % d'identité)\n" + texte_bareme))
         layout.addStretch(1)
         return page
 
