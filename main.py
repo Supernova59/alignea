@@ -1,3 +1,4 @@
+# Copyright (C) 2026 Noé
 import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication

@@ -56,3 +56,6 @@ une réponse de plus de 2 000 caractères est tronquée et envoyée en entier en
 ## Exemples
 Le dossier `exemples/` contient des FASTA pour tester : alignement manuel du cours (`m1`, `m2`),
 thioredoxines (`trx_hp`, `trx_sa`, `trx2`), ORF (`orf`), région hydrophobe (`tm`), trio (`t1`, `t2`, `t3`).
+
+## Licence
+Licence : GPL-3.0-or-later (voir [LICENSE](LICENSE)).
