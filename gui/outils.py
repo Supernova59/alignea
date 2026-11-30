@@ -31,6 +31,8 @@ class DialogueOutils(QDialog):
         onglets.addTab(page_hydro(self), "Hydropathie")
         onglets.addTab(page_msa(self), "Alignement multiple")
         onglets.addTab(page_ncbi(self), "Recherche NCBI")
+        from gui.phylo import page_phylo
+        onglets.addTab(page_phylo(self), "Phylogénie")
         QVBoxLayout(self).addWidget(onglets)
 
     # ---------- utilitaires ----------
@@ -146,7 +148,7 @@ class DialogueOutils(QDialog):
     def done(self, resultat):
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
-        for nom in ("_page_msa", "_page_ncbi"):
+        for nom in ("_page_msa", "_page_ncbi", "_page_phylo"):
             page = getattr(self, nom, None)
             if page is not None:
                 page.attendre()
