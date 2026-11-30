@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialo
 
 from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
-from core.fasta import lire_fasta
+from core.genbank import lire_sequences
 from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.travailleur import Travailleur
 
@@ -60,12 +60,12 @@ class DialogueTrio(QDialog):
     def charger_c(self):
         reglages = QSettings("bioapp", "bioapp")
         chemin, _ = QFileDialog.getOpenFileName(
-            self, "Ouvrir le FASTA C", reglages.value("dossier", ""),
-            "Tous (*);;FASTA (*.fasta *.fa *.fna *.faa)")
+            self, "Ouvrir la séquence C", reglages.value("dossier", ""),
+            "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
         if not chemin:
             return
         try:
-            entrees = lire_fasta(chemin)
+            entrees = lire_sequences(chemin)
             if not entrees:
                 raise ValueError("aucune séquence trouvée")
         except Exception as e:
@@ -114,7 +114,8 @@ class DialogueTrio(QDialog):
     def _page_resume(self, resultats):
         page = QWidget()
         layout = QVBoxLayout(page)
-        meilleur = max(resultats, key=lambda r: (r["identite"], r["score"]))
+        idx_meilleur = max(range(len(resultats)), key=lambda i: (resultats[i]["identite"], resultats[i]["score"]))
+        meilleur = resultats[idx_meilleur]
         table = QTableWidget(len(resultats), 4)
         table.setHorizontalHeaderLabels(["Paire", "Score", "Identité (%)", "Colonnes"])
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -124,7 +125,7 @@ class DialogueTrio(QDialog):
                        f"{r['identite']:.1f}", f"{len(r['ligne_a'])}"]
             for j, v in enumerate(valeurs):
                 item = QTableWidgetItem(v)
-                if r is meilleur:
+                if i == idx_meilleur:
                     item.setBackground(QColor("#2e9e4f"))
                     item.setForeground(QColor("#ffffff"))
                 table.setItem(i, j, item)
@@ -132,7 +133,7 @@ class DialogueTrio(QDialog):
         layout.addWidget(table)
         layout.addWidget(QLabel(
             f"Paire la plus proche : {meilleur['a']} vs {meilleur['b']} "
-            f"({meilleur['identite']:.1f} % d'identité)\n{resultats[0]['bareme']}"))
+            f"({meilleur['identite']:.1f} % d'identité)\n" + ", ".join(f"{k}={v}" for k, v in resultats[0]['bareme'].items())))
         layout.addStretch(1)
         return page
 
