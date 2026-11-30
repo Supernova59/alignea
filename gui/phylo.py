@@ -5,10 +5,12 @@ import os
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                               QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+                               QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout,
+                               QWidget)
 
 from core.genbank import lire_sequences
-from core.phylo import feuilles, matrice_distances, neighbor_joining, upgma, vers_newick
+from core.phylo import (annoter, bootstrap, feuilles, matrice_distances, neighbor_joining,
+                        upgma, vers_newick)
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
@@ -32,15 +34,20 @@ def semble_aligne(entrees):
     return len(seqs) >= 2 and len({len(s) for s in seqs}) == 1 and any("-" in s for s in seqs)
 
 
-def _calculer(entrees, methode, jukes_cantor_adn, alignees):
+def _calculer(entrees, methode, jukes_cantor_adn, alignees, repetitions=0):
     noms, matrice = matrice_distances(entrees, jukes_cantor_adn, alignees)
     arbre = METHODES[methode](noms, matrice)
+    if repetitions:          # bootstrap : seulement sur un alignement fourni
+        supports = bootstrap(entrees, METHODES[methode], repetitions,
+                             jukes_cantor_adn=jukes_cantor_adn)
+        arbre = annoter(arbre, supports)
     return noms, matrice, arbre
 
 
 def dessiner_arbre(arbre, ax):
     """Phylogramme rectangulaire : abscisse = distance depuis la racine (branches négatives
-    ramenées à 0). Retourne le nombre de branches négatives."""
+    ramenées à 0), supports de bootstrap écrits à gauche des nœuds qui en ont.
+    Retourne le nombre de branches négatives."""
     ordre = {nom: i for i, nom in enumerate(feuilles(arbre))}
     negatives = [0]
     xmax = [0.0]
@@ -60,7 +67,11 @@ def dessiner_arbre(arbre, ax):
             ax.plot([x, x_enfant], [y, y], color="#333333", lw=1.4)
             ys.append(y)
         ax.plot([x, x], [min(ys), max(ys)], color="#333333", lw=1.4)
-        return sum(ys) / len(ys)
+        y = sum(ys) / len(ys)
+        if noeud.get("support") is not None:
+            ax.text(x, y, f"{noeud['support']:.0f} ", ha="right", va="bottom",
+                    fontsize=7, color="#b5520b")
+        return y
 
     tracer(arbre, 0.0)
     ax.set_yticks([])
@@ -104,11 +115,22 @@ class PagePhylo(QWidget):
         self.alignees = QCheckBox("Séquences déjà alignées")
         self.alignees.setToolTip("Sinon chaque paire est alignée en global avant le calcul "
                                  "de la p-distance (colonnes avec gap ignorées).")
+        self.bootstrap = QSpinBox()
+        self.bootstrap.setRange(0, 1000)
+        self.bootstrap.setSingleStep(100)
+        self.bootstrap.setValue(100)
+        self.bootstrap.setPrefix("bootstrap ")
+        self.bootstrap.setSpecialValueText("sans bootstrap")
+        self.bootstrap.setToolTip("Répétitions (colonnes rééchantillonnées avec remise) ; "
+                                  "seulement pour des séquences déjà alignées.")
+        self.alignees.toggled.connect(self.bootstrap.setEnabled)
+        self.bootstrap.setEnabled(False)
         self.btn_arbre = QPushButton("Construire l'arbre")
         self.btn_arbre.clicked.connect(self.construire)
         self.btn_export = QPushButton("Exporter Newick…")
         self.btn_export.clicked.connect(self.exporter)
-        for w in (self.methode, self.jc, self.alignees, self.btn_arbre, self.btn_export):
+        for w in (self.methode, self.jc, self.alignees, self.bootstrap, self.btn_arbre,
+                  self.btn_export):
             ligne.addWidget(w)
         ligne.addStretch(1)
         layout.addLayout(ligne)
@@ -216,7 +238,8 @@ class PagePhylo(QWidget):
                                     "fais d'abord un alignement multiple, puis coche "
                                     "« Séquences déjà alignées ».")
                 return
-        self.contexte = (self.methode.currentText(), self.jc.isChecked(), alignees)
+        repetitions = self.bootstrap.value() if alignees else 0
+        self.contexte = (self.methode.currentText(), self.jc.isChecked(), alignees, repetitions)
         self.btn_arbre.setEnabled(False)
         self.sortie.setPlainText("Calcul en cours…")
         self.tache = Travailleur(_calculer, entrees, *self.contexte)
@@ -233,7 +256,7 @@ class PagePhylo(QWidget):
         self.tache.wait()
         self.btn_arbre.setEnabled(True)
         noms, matrice, arbre = resultat
-        methode, jc, alignees = self.contexte
+        methode, jc, alignees, repetitions = self.contexte
         self.newick = vers_newick(arbre)
         self.figure.clear()
         ax = self.figure.add_subplot(111)
@@ -245,7 +268,11 @@ class PagePhylo(QWidget):
         distance = "Jukes-Cantor" if jc else "p-distance"
         origine = "alignement fourni" if alignees else "paires alignées en global"
         largeur = min(max(len(n) for n in noms), 14)
-        lignes = [f"{methode} | {distance} | {origine}", ""]
+        if repetitions:
+            support = f"bootstrap {repetitions} répétitions (% sur les nœuds)"
+        else:
+            support = "sans bootstrap" + ("" if alignees else " (alignement requis)")
+        lignes = [f"{methode} | {distance} | {origine} | {support}", ""]
         lignes.append(" " * (largeur + 1) + " ".join(f"{n[:7]:>7}" for n in noms))
         for nom, rang in zip(noms, matrice):
             lignes.append(f"{nom[:largeur]:<{largeur}} " + " ".join(f"{x:7.4f}" for x in rang))
