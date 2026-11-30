@@ -25,7 +25,7 @@ from gui.theme import CHOIX, appliquer_theme, police_mono
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
            "Fichier > Charger (Ctrl+O / Ctrl+Shift+O), ou un téléchargement NCBI ;\n"
-           "Analyses et Cours ouvrent les autres outils.")
+           "Analyses et Apprendre ouvrent les autres outils.")
 
 
 class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
@@ -165,7 +165,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         return cadre
 
     def _creer_menus(self):
-        """Barre de menu : Fichier, Exporter, Analyses, Cours. self.actions[nom] → QAction."""
+        """Barre de menu : Fichier, Exporter, Analyses, Apprendre. self.actions[nom] → QAction."""
         self.actions = {}
 
         def ajouter(menu, nom, texte, slot, raccourci=None):
@@ -191,12 +191,12 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         ajouter(export, "export_fasta", "Alignement (&FASTA)…", self.exporter_fasta)
 
         analyses = barre.addMenu("&Analyses")
-        ajouter(analyses, "outils", "&Outils…", self.ouvrir_outils)
+        ajouter(analyses, "outils", "A&nnotation et recherche…", self.ouvrir_outils)
         ajouter(analyses, "trio", "&Comparer A/B/C…", self.ouvrir_trio)
         ajouter(analyses, "blast", "&BLAST…", self.ouvrir_blast)
         ajouter(analyses, "demo", "&Scénarios…", self.ouvrir_demo)
 
-        cours = barre.addMenu("&Cours")
+        cours = barre.addMenu("A&pprendre")
         ajouter(cours, "cours", "Outils du &cours…", self.ouvrir_cours)
 
         affichage = barre.addMenu("Affic&hage").addMenu("&Thème")

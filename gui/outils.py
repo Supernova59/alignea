@@ -21,7 +21,7 @@ class DialogueOutils(QDialog):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.tache = None
-        self.setWindowTitle("Outils")
+        self.setWindowTitle("Annotation et recherche")
         self.resize(600, 460)
         onglets = QTabWidget()
         onglets.addTab(self._onglet_motifs(), "Motifs (Prosite)")
@@ -37,7 +37,7 @@ class DialogueOutils(QDialog):
     def _sequence(self, cle):
         entree = self.fenetre.seqs.get(cle)
         if entree is None:
-            QMessageBox.information(self, "Outils", f"Charge d'abord la séquence {cle}.")
+            QMessageBox.information(self, "Annotation et recherche", f"Charge d'abord la séquence {cle}.")
         return entree
 
     # ---------- motifs ----------
