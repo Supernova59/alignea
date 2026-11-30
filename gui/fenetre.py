@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
-from core.fasta import lire_fasta
+from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.ncbi import telecharger_fasta
@@ -140,7 +140,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         reglages = QSettings("bioapp", "bioapp")
         chemin, _ = QFileDialog.getOpenFileName(
             self, "Ouvrir un FASTA", reglages.value("dossier", ""),
-            "Tous (*);;FASTA (*.fasta *.fa *.fna *.faa)")
+            "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
         if chemin:
             reglages.setValue("dossier", chemin.rsplit("/", 1)[0] if "/" in chemin else "")
         if not chemin:
@@ -149,7 +149,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
 
     def charger_chemin(self, cle, chemin):
         try:
-            entrees = lire_fasta(chemin)
+            entrees = lire_sequences(chemin)
             if not entrees:
                 raise ValueError("aucune séquence trouvée")
         except Exception as e:
