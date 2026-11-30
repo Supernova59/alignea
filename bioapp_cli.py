@@ -11,6 +11,7 @@ from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
 from core.genbank import lire_sequences
 from core.motifs import chercher_motif
+from core.stats import evalue, pvalue, score_en_bits
 
 
 def _sequences(chemin):
@@ -100,8 +101,36 @@ def _parser_motif(sous):
     p.set_defaults(func=cmd_motif)
 
 
+# ---------------------------------------------------------------- evalue
+def cmd_evalue(args):
+    if args.m <= 0 or args.n <= 0:
+        raise ValueError("--m et --n doivent être positifs")
+    if args.bits:
+        bits = args.score
+        print(f"score : {args.score:g} bits")
+    else:
+        bits = score_en_bits(args.score, args.lam, args.k)
+        print(f"score brut : {args.score:g} (λ = {args.lam:g}, K = {args.k:g})")
+    e = evalue(bits, args.m, args.n)
+    print(f"bit-score : {bits:.2f}")
+    print(f"E-value : {e:.3g}  (m = {args.m}, n = {args.n})")
+    print(f"p-value : {pvalue(e):.3g}")
+
+
+def _parser_evalue(sous):
+    p = sous.add_parser("evalue", help="E-value d'un score : E = m·n·2^(-S')")
+    p.add_argument("--score", type=float, required=True, help="score brut (ou en bits avec --bits)")
+    p.add_argument("--m", type=int, required=True, help="longueur de la requête")
+    p.add_argument("--n", type=int, required=True, help="taille de la banque (résidus)")
+    p.add_argument("--bits", action="store_true", help="--score est déjà un bit-score")
+    p.add_argument("--lambda", dest="lam", type=float, default=0.267,
+                   help="λ de Karlin-Altschul (défaut 0.267 : BLOSUM62, gap 11/1)")
+    p.add_argument("--k", type=float, default=0.041, help="K de Karlin-Altschul (défaut 0.041)")
+    p.set_defaults(func=cmd_evalue)
+
+
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif)
+SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue)
 
 
 def construire_parser():

@@ -11,6 +11,14 @@ def evalue(bits, m, n):
     return m * n * 2.0 ** (-bits)
 
 
+
+def score_en_bits(score, lam=0.267, k=0.041):
+    """Score brut -> score normalisé en bits : S' = (λ·S - ln K) / ln 2.
+    Défaut : λ et K de BLAST pour BLOSUM62, gap 11/1."""
+    if lam <= 0 or k <= 0:
+        raise ValueError("lambda et K doivent être positifs")
+    return (lam * score - math.log(k)) / math.log(2)
+
 def bits_pour_evalue(e, m, n):
     """Score normalisé (en bits) nécessaire pour obtenir une E-value donnée."""
     if e <= 0 or m <= 0 or n <= 0:

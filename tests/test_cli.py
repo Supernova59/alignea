@@ -99,3 +99,23 @@ def test_motif_deux_brins(tmp_path, capsys):
 def test_motif_invalide(tmp_path, capsys):
     f = _fasta(tmp_path, "p.fa", ("prot", "ACDE"))
     assert main(["motif", f, "C-x(2,3"]) == 1
+
+
+# ---------------------------------------------------------------- evalue
+def test_evalue_bits(capsys):
+    # cours : E = m·n·2^(-S') ; 2^20 · 2^20 · 2^-40 = 1
+    assert main(["evalue", "--score", "40", "--bits", "--m", str(2 ** 20), "--n", str(2 ** 20)]) == 0
+    sortie = capsys.readouterr().out
+    assert "bit-score : 40.00" in sortie and "E-value : 1 " in sortie and "p-value : 0.632" in sortie
+
+
+def test_evalue_score_brut(capsys):
+    assert main(["evalue", "--score", "100", "--m", "250", "--n", "1000000"]) == 0
+    sortie = capsys.readouterr().out
+    assert "bit-score : 43.13" in sortie and "E-value : 2.6e-05" in sortie
+
+
+def test_evalue_parametres_invalides(capsys):
+    assert main(["evalue", "--score", "50", "--m", "0", "--n", "10"]) == 1
+    with pytest.raises(SystemExit):
+        main(["evalue", "--score", "50"])

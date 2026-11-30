@@ -28,6 +28,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
     python bioapp_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
     python bioapp_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
     python bioapp_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
+    python bioapp_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
 
 `python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 

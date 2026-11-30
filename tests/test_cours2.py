@@ -73,3 +73,13 @@ def test_comparer_matrice_auto():
     assert defaut["score"] == 18.0 and "BLOSUM62" in defaut["bareme"]
     assert "BLOSUM80" in auto["bareme"] and auto["score"] != defaut["score"]
     assert comparer({"a": "ACGT", "b": "ACGT"})[0]["similarite"] is None
+
+
+def test_score_en_bits():
+    from core.stats import score_en_bits
+    # λ = ln 2, K = 1 : le score brut est déjà en bits
+    assert score_en_bits(40, lam=math.log(2), k=1) == pytest.approx(40)
+    # BLOSUM62 11/1 : S = 100 -> (26,7 + 3,194) / 0,693 ≈ 43,13 bits
+    assert score_en_bits(100) == pytest.approx(43.13, abs=0.01)
+    with pytest.raises(ValueError):
+        score_en_bits(10, k=0)
