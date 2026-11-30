@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 rapport.txt
 scripts/
+.env

@@ -34,6 +34,18 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 
 `python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 
+## Bot Discord
+`bot/bot.py` (discord.py, commandes slash `/evalue`, `/orf`, `/align`, `/n50`) réutilise `core/` ;
+la mise en forme est dans `bot/format.py` (testée sans discord).
+
+    pip install -r bot/requirements.txt
+    export DISCORD_BOT_TOKEN=...      # variable d'environnement uniquement, jamais dans un fichier suivi
+    export DISCORD_GUILD_ID=...       # facultatif : commandes disponibles tout de suite sur ce serveur
+    python -m bot.bot
+
+Limites : 5 000 caractères par séquence pour `/align`, 1 Mb pour `/orf`, fichiers joints de 5 Mo ;
+une réponse de plus de 2 000 caractères est tronquée et envoyée en entier en pièce jointe.
+
 ## Tests
     python -m pytest
 

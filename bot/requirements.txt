@@ -1,0 +1,3 @@
+# Bot Discord : pip install -r bot/requirements.txt (non installé par la CI)
+discord.py>=2.4,<3
+biopython==1.88
