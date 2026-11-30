@@ -8,13 +8,15 @@ from Bio.Blast import NCBIXML
 
 from core.alignement import type_sequence
 
-# programme -> bases proposées (la première est la valeur par défaut)
+# programme -> bases proposées (la première est la valeur par défaut ; les plus petites,
+# donc les plus rapides, d'abord : nt et nr sont énormes)
+_BASES_NUCLEOTIDES = ("refseq_rna", "refseq_genomic", "nt")
 PROGRAMMES = {
-    "blastn": ("nt", "refseq_rna"),
+    "blastn": _BASES_NUCLEOTIDES,
     "blastp": ("swissprot", "nr", "refseq_protein", "pdb"),
     "blastx": ("swissprot", "nr", "refseq_protein"),
-    "tblastn": ("nt", "refseq_rna"),
-    "tblastx": ("nt", "refseq_rna"),
+    "tblastn": _BASES_NUCLEOTIDES,
+    "tblastx": _BASES_NUCLEOTIDES,
 }
 # programmes dont la requête est de l'ADN (les autres attendent une protéine)
 REQUETE_ADN = ("blastn", "blastx", "tblastx")

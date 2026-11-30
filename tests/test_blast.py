@@ -189,10 +189,15 @@ def test_lancer_blast_validations():
             blast.lancer_blast(sequence, programme, base)
 
 
+def test_bases_par_defaut():
+    assert blast.PROGRAMMES["blastn"] == ("refseq_rna", "refseq_genomic", "nt")
+    assert blast.PROGRAMMES["blastp"][:2] == ("swissprot", "nr")
+
+
 def test_lancer_tblastn_tblastx(monkeypatch):
     requetes, _ = _faux_ncbi(monkeypatch, [SOUMISSION, PRET, _xml(DEUX_HITS)] * 2)
     blast.lancer_blast("MSHYIELTEENFES", programme="tblastn")
-    blast.lancer_blast("ACGTACGTACGTAA", programme="tblastx", base="refseq_rna")
+    blast.lancer_blast("ACGTACGTACGTAA", programme="tblastx", base="nt")
     puts = [(r["PROGRAM"], r["DATABASE"], r["QUERY"]) for r, envoyer in requetes if envoyer]
-    assert puts == [("tblastn", "nt", "MSHYIELTEENFES"),
-                    ("tblastx", "refseq_rna", "ACGTACGTACGTAA")]
+    assert puts == [("tblastn", "refseq_rna", "MSHYIELTEENFES"),
+                    ("tblastx", "nt", "ACGTACGTACGTAA")]

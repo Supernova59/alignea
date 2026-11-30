@@ -145,4 +145,4 @@ def test_sequence_blast():
         fmt.sequence_blast(">a\nACGT\n>b\nACGT\n")
     with pytest.raises(ValueError, match="maximum"):
         fmt.sequence_blast("A" * (fmt.MAX_BLAST + 1))
-    assert "tblastx" in fmt.PROGRAMMES_BLAST and fmt.BASES_BLAST[:2] == ("nt", "refseq_rna")
+    assert "tblastx" in fmt.PROGRAMMES_BLAST and fmt.BASES_BLAST[:3] == ("refseq_rna", "refseq_genomic", "nt")

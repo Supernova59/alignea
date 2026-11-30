@@ -1,7 +1,7 @@
 import threading
 import time
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
                                QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
@@ -13,6 +13,20 @@ from core.ncbi import telecharger_fasta
 from gui.travailleur import Travailleur
 
 EVALUES = ["10", "1", "0.01", "1e-5", "1e-10"]
+AIDE = ("Temps d'attente : souvent 1 à 5 min avec les petites bases (swissprot, refseq_rna, "
+        "proposées par défaut), parfois bien plus avec nr ou nt (bases énormes) ou quand les "
+        "serveurs du NCBI sont chargés. NCBI n'est interrogé qu'une fois par minute : le "
+        "résultat peut arriver jusqu'à une minute après la fin du calcul. "
+        "« Annuler » abandonne la requête.")
+BULLES_BASES = {
+    "refseq_rna": "ARN messagers RefSeq (curés, peu redondants) : rapide",
+    "refseq_genomic": "génomes RefSeq : plus gros, plus lent",
+    "nt": "toutes les séquences nucléiques de GenBank : énorme, souvent lent",
+    "swissprot": "protéines UniProtKB/Swiss-Prot (annotées à la main) : rapide",
+    "nr": "toutes les protéines non redondantes : énorme, souvent lent",
+    "refseq_protein": "protéines RefSeq",
+    "pdb": "protéines de structure connue (PDB)",
+}
 
 
 def _base_ncbi(programme):
@@ -79,8 +93,10 @@ class DialogueBlast(QDialog):
             ligne.addWidget(w)
         layout.addLayout(ligne)
 
-        self.etat = QLabel("blastn/blastx : séquence d'ADN ; blastp : protéine. "
-                           "Une requête peut durer plusieurs minutes.")
+        self.aide = QLabel(AIDE)
+        self.aide.setWordWrap(True)
+        layout.addWidget(self.aide)
+        self.etat = QLabel("blastn/blastx/tblastx : séquence d'ADN ; blastp/tblastn : protéine.")
         layout.addWidget(self.etat)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
@@ -111,8 +127,11 @@ class DialogueBlast(QDialog):
         QApplication.instance().aboutToQuit.connect(self._arreter)
 
     def _bases(self, programme):
+        """Bases du programme, la plus petite (la plus rapide) d'abord et par défaut."""
         self.base.clear()
-        self.base.addItems(list(PROGRAMMES.get(programme, ())))
+        for i, base in enumerate(PROGRAMMES.get(programme, ())):
+            self.base.addItem(base)
+            self.base.setItemData(i, BULLES_BASES.get(base, ""), Qt.ToolTipRole)
 
     def _tic(self):
         self.etat.setText(f"Requête envoyée à NCBI… {int(time.time() - self.debut)} s "
