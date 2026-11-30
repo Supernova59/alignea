@@ -1,2 +1,0 @@
-##gff-version 3
-gene	bioapp	ORF	3	20	.	+	0	ID=orf_1;frame=3;length_aa=5
