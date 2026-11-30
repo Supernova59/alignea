@@ -16,3 +16,17 @@ def orfs_vers_gff3(seqid, orfs, source="bioapp"):
                   ".", orf["brin"], "0", attributs]
         lignes.append("\t".join(champs))
     return "\n".join(lignes) + "\n"
+
+
+def milieu_alignement(ligne_a, ligne_b):
+    """Ligne centrale : '|' pour une identité, espace sinon."""
+    return "".join("|" if x == y and x != "-" else " " for x, y in zip(ligne_a, ligne_b))
+
+
+def blocs_alignement(ligne_a, ligne_b, largeur=60):
+    """Lignes de texte de l'alignement, par blocs : A, milieu, B, ligne vide."""
+    milieu = milieu_alignement(ligne_a, ligne_b)
+    lignes = []
+    for i in range(0, len(ligne_a), largeur):
+        lignes += [ligne_a[i:i + largeur], milieu[i:i + largeur], ligne_b[i:i + largeur], ""]
+    return lignes

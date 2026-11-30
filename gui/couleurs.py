@@ -1,20 +1,8 @@
 from html import escape
 
+from core.export import blocs_alignement, milieu_alignement  # noqa: F401 (ré-export)
+
 VERT, ROUGE, ORANGE, GRIS = "#2e9e4f", "#d6453d", "#d98a00", "#888888"
-
-
-def milieu_alignement(ligne_a, ligne_b):
-    """Ligne centrale : '|' pour une identité, espace sinon."""
-    return "".join("|" if x == y and x != "-" else " " for x, y in zip(ligne_a, ligne_b))
-
-
-def blocs_alignement(ligne_a, ligne_b, largeur=60):
-    """Lignes de texte de l'alignement, par blocs : A, milieu, B, ligne vide."""
-    milieu = milieu_alignement(ligne_a, ligne_b)
-    lignes = []
-    for i in range(0, len(ligne_a), largeur):
-        lignes += [ligne_a[i:i + largeur], milieu[i:i + largeur], ligne_b[i:i + largeur], ""]
-    return lignes
 
 
 def _span(texte, couleur):

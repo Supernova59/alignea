@@ -37,3 +37,15 @@ def test_orfs_vers_gff3_colonnes():
     cols_2 = lignes[2].split("\t")
     assert cols_2[6] == "-"
     assert cols_2[8] == "ID=orf_2;frame=-2;length_aa=49"
+
+
+from core.export import blocs_alignement, milieu_alignement
+
+
+def test_milieu_alignement_core():
+    assert milieu_alignement("AC-T", "AGGT") == "|  |"
+    assert milieu_alignement("A-", "A-") == "| "
+
+
+def test_blocs_alignement_core():
+    assert blocs_alignement("ACG", "AGG", largeur=2) == ["AC", "| ", "AG", "", "G", "|", "G", ""]
