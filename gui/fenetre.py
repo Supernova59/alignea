@@ -18,11 +18,15 @@ from PySide6.QtWidgets import QTextEdit
 from gui.outils import OutilsMixin
 from core.sequences import complement_inverse
 from PySide6.QtWidgets import QCheckBox
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtWidgets import QStackedWidget
 from gui.travailleur import Travailleur
 from PySide6.QtGui import QFontDatabase, QKeySequence
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
+ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
+           "Fichier > Charger (Ctrl+O / Ctrl+Shift+O), ou un téléchargement NCBI ;\n"
+           "Analyses et Cours ouvrent les autres outils.")
 
 
 class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
@@ -102,15 +106,32 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
 
         self._creer_menus()
 
+        # zone centrale : page 0 = accueil, page 1 = résultats (dotplot + alignement)
+        self.zone = QStackedWidget()
+        self.accueil = QLabel(ACCUEIL)
+        self.accueil.setObjectName("accueil")
+        self.accueil.setAlignment(Qt.AlignCenter)
+        self.accueil.setWordWrap(True)
+        self.zone.addWidget(self.accueil)
+
+        resultats = QWidget()
+        disposition = QVBoxLayout(resultats)
+        disposition.setContentsMargins(0, 0, 0, 0)
         self.figure = Figure(figsize=(5, 5))
         self.canvas = FigureCanvasQTAgg(self.figure)
-        layout.addWidget(self.canvas, 1)
+        disposition.addWidget(self.canvas, 1)
 
         self.sortie = QTextEdit()
         self.sortie.setReadOnly(True)
         self.sortie.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.sortie.setMaximumHeight(180)
-        layout.addWidget(self.sortie)
+        disposition.addWidget(self.sortie)
+        self.zone.addWidget(resultats)
+        layout.addWidget(self.zone, 1)
+
+        self._occupe = False
+        self.accession.textChanged.connect(self.maj_etat)
+        self.maj_etat()
 
     def _creer_menus(self):
         """Barre de menu : Fichier, Exporter, Analyses, Cours. self.actions[nom] → QAction."""
@@ -180,9 +201,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         suite = f" (+{len(entrees) - 1} ignorées)" if len(entrees) > 1 else ""
         unite = "pb" if type_sequence(seq) == "nucleotide" else "aa"
         self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
-        pret = all(self.seqs.values())
-        self.btn_dot.setEnabled(pret)
-        self.btn_align.setEnabled(pret)
+        self.maj_etat()
 
     def statut(self, texte):
         self.statusBar().showMessage(texte)
@@ -190,12 +209,22 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             self.presence.maj(texte)
 
     def occupe(self, oui):
-        for w in (self.btn_dot, self.btn_align, self.btn_ncbi):
-            w.setEnabled(not oui)
-        if not oui:
-            pret = all(self.seqs.values())
-            self.btn_dot.setEnabled(pret)
-            self.btn_align.setEnabled(pret)
+        self._occupe = oui
+        self.maj_etat()
+
+    def maj_etat(self):
+        """Active seulement ce qui a un sens : calculs si A et B sont chargées et que rien
+        ne tourne, téléchargement si une accession est saisie, exports s'il y a un résultat."""
+        libre = not self._occupe
+        pret = libre and all(self.seqs.values())
+        self.btn_dot.setEnabled(pret)
+        self.btn_align.setEnabled(pret)
+        self.btn_ncbi.setEnabled(libre and bool(self.accession.text().strip()))
+        self.actions["ncbi"].setEnabled(libre)
+        self.actions["export_dotplot"].setEnabled(bool(self.figure.axes))
+        alignement = bool(getattr(self, "dernier", None))
+        self.actions["export_texte"].setEnabled(alignement)
+        self.actions["export_fasta"].setEnabled(alignement)
 
     def lancer(self, message, fonction, apres, *args):
         if self.tache is not None and self.tache.isRunning():
@@ -246,6 +275,8 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
         self.canvas.draw()
+        self.zone.setCurrentIndex(1)
+        self.maj_etat()
 
     def lancer_alignement(self):
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
@@ -280,6 +311,8 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         for i in range(0, len(la), 60):
             texte += [la[i:i + 60], milieu[i:i + 60], lb[i:i + 60], ""]
         self.sortie.setHtml(colorer_alignement(texte))
+        self.zone.setCurrentIndex(1)
+        self.maj_etat()
 
     def telecharger(self):
         email = self.email.text().strip()
