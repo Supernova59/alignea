@@ -291,9 +291,13 @@ from core.ncbi import rechercher, telecharger_fasta  # noqa: E402
 
 
 class PageNCBI(QWidget):
-    def __init__(self, dialogue):
+    """Recherche par mot-clé. dialogue doit avoir .fenetre (e-mail) ; charger(cle, chemin)
+    reçoit le FASTA téléchargé (par défaut : fenetre.charger_chemin, cibles A ou B)."""
+
+    def __init__(self, dialogue, cibles=("A", "B"), charger=None):
         super().__init__()
         self.dialogue = dialogue
+        self.rappel = charger or dialogue.fenetre.charger_chemin
         self.tache = None
         layout = QVBoxLayout(self)
         ligne = QHBoxLayout()
@@ -316,7 +320,7 @@ class PageNCBI(QWidget):
         layout.addWidget(self.liste, 1)
         bas = QHBoxLayout()
         self.cible = QComboBox()
-        self.cible.addItems(["A", "B"])
+        self.cible.addItems(list(cibles))
         self.btn_charger = QPushButton("Charger la sélection")
         self.btn_charger.clicked.connect(self.charger)
         self.etat = QLabel("L'e-mail est lu dans le champ de la fenêtre principale.")
@@ -384,7 +388,7 @@ class PageNCBI(QWidget):
         self._lancer(telecharger_fasta, (accession, email), self._charge)
 
     def _charge(self, chemin):
-        self.dialogue.fenetre.charger_chemin(self.cible.currentText(), str(chemin))
+        self.rappel(self.cible.currentText(), str(chemin))
         self.etat.setText(f"Chargé : {chemin}")
 
     def attendre(self):

@@ -2,13 +2,14 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog,
-                               QHBoxLayout, QLabel, QMessageBox, QPushButton,
+                               QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QTableWidget, QTableWidgetItem, QTabWidget, QTextEdit,
                                QVBoxLayout, QWidget)
 
 from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
+from core.ncbi import telecharger_fasta
 from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
@@ -34,6 +35,8 @@ class DialogueTrio(QDialog):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.tache = None
+        self.tache_c = None
+        self.recherche = None
         self.seq_c = None
         self.setWindowTitle("Comparaison de 3 séquences (A, B, C)")
         self.resize(760, 640)
@@ -57,6 +60,19 @@ class DialogueTrio(QDialog):
         ligne.addWidget(self.mode)
         ligne.addWidget(self.btn_go)
         layout.addLayout(ligne)
+
+        ligne_ncbi = QHBoxLayout()
+        self.accession_c = QLineEdit()
+        self.accession_c.setPlaceholderText("accession NCBI de C (ex. NP_003320.2)")
+        self.accession_c.returnPressed.connect(self.telecharger_c)
+        self.btn_ncbi_c = QPushButton("Télécharger")
+        self.btn_ncbi_c.clicked.connect(self.telecharger_c)
+        btn_chercher = QPushButton("Rechercher par mot-clé…")
+        btn_chercher.clicked.connect(self.rechercher_c)
+        ligne_ncbi.addWidget(QLabel("C depuis NCBI :"))
+        for w in (self.accession_c, self.btn_ncbi_c, btn_chercher):
+            ligne_ncbi.addWidget(w)
+        layout.addLayout(ligne_ncbi)
         layout.addWidget(self.chk_auto)
 
         self.onglets = QTabWidget()
@@ -69,6 +85,9 @@ class DialogueTrio(QDialog):
             "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
         if not chemin:
             return
+        self.charger_fichier_c(chemin)
+
+    def charger_fichier_c(self, chemin):
         try:
             entrees = lire_sequences(chemin)
             if not entrees:
@@ -78,6 +97,57 @@ class DialogueTrio(QDialog):
             return
         self.seq_c = entrees[0]
         self.label_c.setText(f"C : {entrees[0][0]} — {len(entrees[0][1])}")
+
+    def _email(self):
+        email = self.fenetre.email.text().strip()
+        if not email:
+            QMessageBox.information(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
+        return email
+
+    def telecharger_c(self):
+        """Télécharge C par accession (core.ncbi : cache disque, base devinée du préfixe)."""
+        if self.tache_c is not None and self.tache_c.isRunning():
+            return
+        accession = self.accession_c.text().strip()
+        if not accession:
+            self.accession_c.setFocus()
+            return
+        email = self._email()
+        if not email:
+            return
+        self.btn_ncbi_c.setEnabled(False)
+        self.label_c.setText(f"C : téléchargement de {accession}…")
+        self.tache_c = Travailleur(telecharger_fasta, accession, email)
+        self.tache_c.termine.connect(self._c_telecharge)
+        self.tache_c.echec.connect(self._c_echec)
+        self.tache_c.start()
+
+    def _c_telecharge(self, chemin):
+        self.tache_c.wait()
+        self.btn_ncbi_c.setEnabled(True)
+        self.charger_fichier_c(str(chemin))
+
+    def _c_echec(self, message):
+        self.tache_c.wait()
+        self.btn_ncbi_c.setEnabled(True)
+        self.label_c.setText(f"C : erreur NCBI — {message}")
+
+    def rechercher_c(self):
+        """Recherche par mot-clé (même page que « Annotation et recherche »), chargée en C."""
+        if self.recherche is None:
+            from gui.outils2 import PageNCBI
+            self.recherche = QDialog(self)
+            self.recherche.setWindowTitle("Rechercher la séquence C (NCBI)")
+            self.recherche.resize(700, 450)
+            self.page_recherche = PageNCBI(self, cibles=("C",),
+                                           charger=lambda _cle, chemin: self._c_trouve(chemin))
+            QVBoxLayout(self.recherche).addWidget(self.page_recherche)
+        self.recherche.show()
+        self.recherche.raise_()
+
+    def _c_trouve(self, chemin):
+        self.charger_fichier_c(chemin)
+        self.recherche.hide()
 
     def comparer(self):
         if self.tache is not None and self.tache.isRunning():
@@ -173,8 +243,12 @@ class DialogueTrio(QDialog):
         return page
 
     def done(self, resultat):
-        if self.tache is not None and self.tache.isRunning():
-            self.tache.wait(10000)
+        for tache in (self.tache, self.tache_c):
+            if tache is not None and tache.isRunning():
+                tache.wait(10000)
+        if self.recherche is not None:
+            self.page_recherche.attendre()
+            self.recherche.hide()
         super().done(resultat)
 
 
