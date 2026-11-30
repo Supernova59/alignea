@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, Q
 
 from core.alignement import type_sequence
 from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophobes, traduire
+from core.export import orfs_vers_gff3
 from core.fasta import lire_fasta
 from core.msa import aligner_multiple, conservation, trouver_programme, vers_fasta
 from gui.travailleur import Travailleur
@@ -35,12 +36,15 @@ def page_orf(dialogue):
     cadre.addItems(["1", "2", "3", "-1", "-2", "-3"])
     btn_orf = QPushButton("Chercher les ORF")
     btn_tr = QPushButton("Traduire le cadre")
+    btn_gff = QPushButton("Exporter GFF3…")
+    btn_gff.setEnabled(False)
     for w in (QLabel("Séquence :"), cible, QLabel("ORF ≥"), longueur, QLabel("aa"), deux,
-              btn_orf, cadre, btn_tr):
+              btn_orf, cadre, btn_tr, btn_gff):
         ligne.addWidget(w)
     layout.addLayout(ligne)
     sortie = _zone_texte()
     layout.addWidget(sortie)
+    dernier = {}  # résultat de la dernière recherche d'ORF (pour l'export)
 
     def chercher():
         entree = dialogue._sequence(cible.currentText())
@@ -51,6 +55,8 @@ def page_orf(dialogue):
             QMessageBox.information(dialogue, "ORF", "Cette séquence n'est pas de l'ADN.")
             return
         orfs = chercher_orfs(seq, longueur.value(), deux_brins=deux.isChecked())
+        dernier.update(ident=ident, orfs=orfs)
+        btn_gff.setEnabled(bool(orfs))
         lignes = [f"{ident} : {len(orfs)} ORF complet(s) (ATG → stop)", ""]
         for o in orfs:
             prot = o["proteine"] if len(o["proteine"]) <= 60 else o["proteine"][:57] + "..."
@@ -71,8 +77,28 @@ def page_orf(dialogue):
         sortie.setPlainText(f"{ident}, cadre {cadre.currentText()} ({len(prot)} aa)\n\n"
                             + "\n".join(blocs))
 
+    def exporter_gff3():
+        if not dernier.get("orfs"):
+            QMessageBox.information(dialogue, "Export", "Aucun ORF à exporter.")
+            return
+        chemin, _ = QFileDialog.getSaveFileName(dialogue, "Exporter les ORF en GFF3",
+                                                "", "GFF3 (*.gff3 *.gff)")
+        if not chemin:
+            return
+        if "." not in chemin.rsplit("/", 1)[-1]:
+            chemin += ".gff3"
+        try:
+            with open(chemin, "w", encoding="utf-8") as f:
+                f.write(orfs_vers_gff3(dernier["ident"], dernier["orfs"]))
+        except OSError as e:
+            QMessageBox.warning(dialogue, "Export", f"Écriture impossible : {e}")
+            return
+        dialogue.fenetre.statusBar().showMessage(
+            f"{len(dernier['orfs'])} ORF exporté(s) : {chemin}", 5000)
+
     btn_orf.clicked.connect(chercher)
     btn_tr.clicked.connect(traduire_cadre)
+    btn_gff.clicked.connect(exporter_gff3)
     return page
 
 
