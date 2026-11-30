@@ -19,6 +19,8 @@ ICONE = RACINE / "assets" / "seqora.ico"
 # Biopython lit des fichiers de données à l'exécution : matrices BLOSUM/PAM
 # (Bio/Align/substitution_matrices/data) et DTD/XSD pour Entrez.read (Bio/Entrez).
 datas = collect_data_files("Bio")
+# icône des fenêtres Qt (lue dans _internal/assets via core.chemins.icone_application)
+datas += [(str(RACINE / "assets" / "seqora.png"), "assets")]
 
 hiddenimports = (
     ["matplotlib.backends.backend_qtagg", "Bio.Entrez.Parser", "Bio.Blast.NCBIXML"]

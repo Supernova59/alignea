@@ -28,7 +28,7 @@ def verifier(fenetre, rapport):
     renvoie True si tout a réussi."""
     from PySide6.QtGui import QGuiApplication
     from core.alignement import aligner_complet
-    from core.chemins import dossier_application, dossier_cache
+    from core.chemins import dossier_application, dossier_cache, icone_application
     from core.dotplot import dotplot, tracer_dotplot
     from core.genbank import lire_sequences
     from core.msa import trouver_programme
@@ -48,6 +48,13 @@ def verifier(fenetre, rapport):
     etape("empaquetée", lambda: bool(getattr(sys, "frozen", False)))
     etape("dossier de l'application", dossier_application)
     etape("dossier de cache", dossier_cache)
+
+    def icone():
+        from PySide6.QtWidgets import QApplication
+        if QApplication.instance().windowIcon().isNull():
+            raise FileNotFoundError(f"icône absente ou illisible : {icone_application()}")
+        return icone_application().name
+    etape("icône des fenêtres", icone)
     etape("alignement multiple", lambda: trouver_programme() or "absent (facultatif : tools/)")
     exemples = dossier_application() / "exemples" / "trx2.fasta"
     sequences = []

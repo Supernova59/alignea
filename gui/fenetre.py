@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QActionGroup, QKeySequence
+from PySide6.QtGui import QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
                                QMessageBox, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
@@ -12,6 +12,7 @@ from matplotlib.figure import Figure
 from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
+from core.chemins import icone_application
 from core.ncbi import telecharger_fasta
 from core.sequences import complement_inverse
 from gui.exports import ExportMixin
@@ -41,6 +42,8 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.presence = presence
         self.tache = None
         self.setWindowTitle("Seqora")
+        # icône de toutes les fenêtres (principale et outils) ; assets/ est embarqué par seqora.spec
+        QApplication.instance().setWindowIcon(QIcon(str(icone_application())))
         self.choix_theme = parametres().value("theme", "systeme")
         if self.choix_theme not in CHOIX:
             self.choix_theme = "systeme"

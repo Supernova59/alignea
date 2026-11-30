@@ -10,3 +10,5 @@ dist/
 .venv-win/
 *.spec
 !seqora.spec
+# image source haute résolution (1,3 Mo), non suivie
+assets/seqora_original.png

@@ -41,3 +41,18 @@ def dossiers_outils(base=None):
     if not tools.is_dir():
         return [tools]
     return [tools] + sorted(p for p in tools.iterdir() if p.is_dir())
+
+
+def dossier_ressources(empaquete=None, interne=None, fichier=__file__):
+    """Dossier des ressources embarquées (assets/) : _internal/ de PyInstaller
+    (sys._MEIPASS) une fois empaquetée, sinon la racine du projet."""
+    if empaquete is None:
+        empaquete = getattr(sys, "frozen", False)
+    if empaquete:
+        return Path(interne or getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    return Path(fichier).resolve().parent.parent
+
+
+def icone_application(base=None):
+    """Chemin de l'icône PNG de l'application (assets/seqora.png)."""
+    return (dossier_ressources() if base is None else Path(base)) / "assets" / "seqora.png"

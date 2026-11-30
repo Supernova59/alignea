@@ -39,3 +39,16 @@ def test_dossiers_outils(tmp_path):
     (tmp_path / "tools" / "lisez-moi.txt").write_text("x")
     assert chemins.dossiers_outils(tmp_path) == [tmp_path / "tools",
                                                  tmp_path / "tools" / "clustal-omega-1.2.2-win64"]
+
+
+def test_dossier_ressources():
+    racine = Path(__file__).resolve().parent.parent
+    assert chemins.dossier_ressources(empaquete=False) == racine
+    interne = Path("/opt/Seqora/_internal")
+    assert chemins.dossier_ressources(empaquete=True, interne=str(interne)) == interne
+
+
+def test_icone_application_presente():
+    icone = chemins.icone_application()
+    assert icone == Path(__file__).resolve().parent.parent / "assets" / "seqora.png"
+    assert icone.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
