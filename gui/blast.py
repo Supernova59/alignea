@@ -265,9 +265,8 @@ class DialogueBlast(FenetreOutil):
             return
         if self.occupe():
             return
-        email = self.fenetre.email.text().strip()
+        email = self.fenetre.email_ncbi(self)
         if not email:
-            message(self, "BLAST", "Saisis ton e-mail dans la fenêtre principale.")
             return
         accession = self.hits[lignes[0].row()]["accession"]
         self.cle_hit = self.cible_hit.currentText()

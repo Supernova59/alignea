@@ -332,10 +332,7 @@ class PageNCBI(QWidget):
         layout.addLayout(bas)
 
     def _email(self):
-        email = self.dialogue.fenetre.email.text().strip()
-        if not email:
-            message(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
-        return email
+        return self.dialogue.fenetre.email_ncbi(self)
 
     def _lancer(self, fonction, args, apres):
         if self.tache is not None and self.tache.isRunning():

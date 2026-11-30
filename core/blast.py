@@ -1,4 +1,5 @@
 import io
+import os
 import re
 import time
 import urllib.parse
@@ -33,6 +34,28 @@ INTERVALLE = 60              # puis une interrogation par minute au plus (règle
 DUREE_MAX = 3600             # abandon côté client au-delà d'une heure
 
 
+try:                              # facultatif : la CI n'installe que biopython, numpy, pytest
+    from defusedxml import ElementTree as _xml_sur
+except ImportError:
+    _xml_sur = None
+
+
+def verifier_xml(texte):
+    """Refuse un XML qui déclare des entités (« billion laughs », entités externes) avant de
+    le confier à Biopython : defusedxml s'il est installé, sinon un contrôle équivalent sur
+    les déclarations <!ENTITY. Le DOCTYPE de NCBI (DTD externe non chargée) est accepté."""
+    if _xml_sur is not None:
+        try:
+            _xml_sur.fromstring(texte.encode("utf-8"))
+        except _xml_sur.ParseError as e:
+            raise RuntimeError(f"résultat BLAST illisible : {e}")
+        except Exception as e:      # EntitiesForbidden, ExternalReferenceForbidden, DTDForbidden
+            raise RuntimeError(f"XML BLAST refusé (construction dangereuse) : {type(e).__name__}")
+    elif re.search(r"<!ENTITY", texte, re.I):
+        raise RuntimeError("XML BLAST refusé (déclaration d'entité)")
+    return texte
+
+
 class Annulation(Exception):
     """Levée quand l'appelant annule une requête BLAST en cours."""
 
@@ -40,8 +63,10 @@ class Annulation(Exception):
 def analyser_xml(source, maximum=10):
     """Lit un résultat BLAST au format XML (fichier ou flux texte).
     Retourne une liste de hits (le meilleur HSP de chacun), du meilleur au moins bon."""
+    texte = source.read() if hasattr(source, "read") else str(source)
+    verifier_xml(texte)
     try:
-        record = NCBIXML.read(source)
+        record = NCBIXML.read(io.StringIO(texte))
     except Exception as e:
         raise RuntimeError(f"résultat BLAST illisible : {e}")
     longueur = record.query_length or 1
@@ -151,9 +176,11 @@ def lancer_blast(sequence, programme="blastp", base=None, e_value=0.01, maximum=
         raise ValueError(f"{programme} demande une protéine")
 
     _patienter(0, annule)
-    rid, rtoe = analyser_soumission(_requete(
-        {"CMD": "Put", "PROGRAM": programme, "DATABASE": base, "QUERY": sequence,
-         "EXPECT": e_value, "HITLIST_SIZE": maximum}, envoyer=True))
+    parametres = {"CMD": "Put", "PROGRAM": programme, "DATABASE": base, "QUERY": sequence,
+                  "EXPECT": e_value, "HITLIST_SIZE": maximum}
+    if os.environ.get("NCBI_EMAIL", "").strip():      # contact demandé par NCBI, si fourni
+        parametres["EMAIL"] = os.environ["NCBI_EMAIL"].strip()
+    rid, rtoe = analyser_soumission(_requete(parametres, envoyer=True))
     debut = time.monotonic()
     for pause in pauses(rtoe):
         _patienter(pause, annule)

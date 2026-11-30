@@ -33,7 +33,8 @@ def test_accession_invalide(tmp_path):
         ncbi.telecharger_fasta("../etc/passwd", "a@b.fr", cache=tmp_path)
 
 
-def test_email_requis(tmp_path, appels):
+def test_email_requis(tmp_path, appels, monkeypatch):
+    monkeypatch.delenv("NCBI_EMAIL", raising=False)
     with pytest.raises(ValueError):
         ncbi.telecharger_fasta("NM_1", "", cache=tmp_path)
 

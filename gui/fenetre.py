@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -26,7 +27,7 @@ from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
 from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as parametres
-from gui.dialogues import montrer_onglet
+from gui.dialogues import message, montrer_onglet
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.theme import CHOIX, appliquer_theme, police_mono
@@ -154,7 +155,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")
         self.accession.returnPressed.connect(self.telecharger_menu)
         self.email = QLineEdit(parametres().value("email", ""))
-        self.email.setPlaceholderText("e-mail (requis par NCBI)")
+        self.email.setPlaceholderText("e-mail (NCBI_EMAIL utilisé si vide)" if os.environ.get("NCBI_EMAIL")
+                                      else "e-mail (requis par NCBI)")
         self.cible = QComboBox()
         self.cible.addItems(["A", "B"])
         self.btn_ncbi = QPushButton("Télécharger")
@@ -503,6 +505,15 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
                                    f"score {score:g}, identité {pourcent}")
         self.zone.setCurrentIndex(1)
         self.maj_etat()
+
+    def email_ncbi(self, parent=None):
+        """E-mail pour NCBI : le champ de la fenêtre, sinon la variable NCBI_EMAIL ;
+        chaîne vide (et message) si aucun des deux n'est renseigné."""
+        email = self.email.text().strip() or os.environ.get("NCBI_EMAIL", "").strip()
+        if not email and parent is not None:
+            message(parent, "NCBI", "Saisis ton e-mail dans la fenêtre principale "
+                                    "(ou définis la variable NCBI_EMAIL).")
+        return email
 
     def telecharger(self):
         email = self.email.text().strip()

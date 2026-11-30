@@ -102,10 +102,7 @@ class DialogueTrio(FenetreOutil):
         self.label_c.setText(f"C : {entrees[0][0]} — {len(entrees[0][1])}")
 
     def _email(self):
-        email = self.fenetre.email.text().strip()
-        if not email:
-            message(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
-        return email
+        return self.fenetre.email_ncbi(self)
 
     def telecharger_c(self):
         """Télécharge C par accession (core.ncbi : cache disque, base devinée du préfixe)."""

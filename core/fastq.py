@@ -1,8 +1,11 @@
 from Bio import SeqIO
 
+from core.fichiers import TAILLE_MAX, verifier_taille
 
-def lire_fastq(chemin):
+
+def lire_fastq(chemin, taille_max=TAILLE_MAX):
     """Lit un FASTQ (Phred+33). Retourne une liste de dicts : id, seq, qualites (entiers)."""
+    verifier_taille(chemin, taille_max)
     with open(chemin) as f:
         return [{"id": r.id, "seq": str(r.seq).upper(),
                  "qualites": list(r.letter_annotations["phred_quality"])}

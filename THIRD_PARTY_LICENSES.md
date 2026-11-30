@@ -12,6 +12,7 @@ relevées dans les métadonnées des paquets installés (`requirements.txt`), pa
 | NumPy | 2.2.6 | BSD 3-Clause (« NumPy license ») ; les roues incluent aussi OpenBLAS et d'autres composants listés dans leur `LICENSE.txt` | https://numpy.org — https://github.com/numpy/numpy/blob/main/LICENSE.txt |
 | matplotlib | 3.10.9 | Matplotlib License (fondée sur la PSF License) ; polices DejaVu et STIX sous leurs licences | https://matplotlib.org — https://matplotlib.org/stable/project/license.html |
 | pypresence | 4.6.2 | MIT | https://github.com/qwertyquerty/pypresence |
+| defusedxml | 0.7.1 | Python Software Foundation License | https://github.com/tiran/defusedxml |
 | discord.py (bot uniquement, non inclus dans Seqora.exe) | 2.6.4 | MIT | https://github.com/Rapptz/discord.py |
 
 Autres dépendances embarquées par matplotlib : Pillow (MIT-CMU), contourpy (BSD 3-Clause),

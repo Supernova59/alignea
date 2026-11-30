@@ -3,6 +3,8 @@
 from pathlib import Path
 from Bio import SeqIO
 
+from core.fichiers import verifier_taille
+
 EXTENSIONS_GENBANK = {".gb", ".gbk", ".genbank", ".gbff"}
 EXTENSIONS_EMBL = {".embl", ".emb"}
 
@@ -57,6 +59,7 @@ def lire_enregistrements(chemin, format_fichier=None):
     fmt = format_fichier or detecter_format(chemin)
     if fmt not in ("genbank", "embl"):
         raise ValueError(f"format non supporté pour les annotations : {fmt}")
+    verifier_taille(chemin)
     resultats = []
     with open(chemin) as f:
         for rec in SeqIO.parse(f, fmt):
@@ -71,7 +74,8 @@ def lire_enregistrements(chemin, format_fichier=None):
 
 
 def lire_sequences(chemin):
-    """Retourne [(id, sequence), ...] pour FASTA, GenBank ou EMBL."""
+    """Retourne [(id, sequence), ...] pour FASTA, GenBank ou EMBL (200 Mo au plus)."""
+    verifier_taille(chemin)
     fmt = detecter_format(chemin)
     with open(chemin) as f:
         return [(r.id, str(r.seq)) for r in SeqIO.parse(f, fmt)]

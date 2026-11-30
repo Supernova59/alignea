@@ -2,9 +2,12 @@ import io
 
 from Bio import SeqIO
 
+from core.fichiers import TAILLE_MAX, verifier_taille
 
-def lire_fasta(chemin):
+
+def lire_fasta(chemin, taille_max=TAILLE_MAX):
     """Retourne une liste de (identifiant, séquence) pour chaque entrée du fichier."""
+    verifier_taille(chemin, taille_max)
     with open(chemin) as f:
         return [(r.id, str(r.seq)) for r in SeqIO.parse(f, "fasta")]
 
