@@ -1,0 +1,118 @@
+# Seqora sous Windows
+
+Seqora peut être construit en application Windows autonome (`Seqora.exe`) avec PyInstaller,
+en mode *onedir* : un dossier `dist\Seqora\` qui contient l'exécutable et ses bibliothèques.
+Ce mode démarre plus vite que le mode *onefile* et déclenche moins de faux positifs antivirus.
+
+La construction se fait **sous Windows** (PowerShell) : PyInstaller ne fait pas de
+compilation croisée depuis Linux ou WSL.
+
+## 1. Installer Python pour Windows
+
+Python 3.10 à 3.13, version 64 bits. Le plus simple, avec winget :
+
+```powershell
+winget install Python.Python.3.12
+```
+
+Sinon, l'installeur de <https://www.python.org/downloads/windows/> : cocher
+« Add python.exe to PATH » (le lanceur `py` est installé par défaut). Vérifier :
+
+```powershell
+py -3 --version
+```
+
+## 2. Construire
+
+Depuis une copie du projet **sur un disque Windows** (construire dans `\\wsl$\…` fonctionne
+mais est très lent) :
+
+```powershell
+cd C:\Users\<toi>\seqora-build
+powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
+```
+
+Le script crée `.venv-win\`, installe `requirements.txt` et PyInstaller (environ 500 Mo à
+télécharger la première fois, à cause de PySide6), construit, puis lance
+`Seqora.exe --auto-verification` et affiche le rapport, qui doit se terminer par
+`RESULTAT OK`. Options :
+
+- `-Propre` : repart de zéro (supprime `build\`, `dist\`, `.venv-win\`) ;
+- `-Python "C:\chemin\python.exe"` : choisir l'interpréteur ;
+- `-SansVerification` : ne pas lancer l'auto-vérification.
+
+Résultat :
+
+```
+dist\Seqora\
+├── Seqora.exe
+├── _internal\     (Python, Qt, numpy, matplotlib, Biopython…)
+├── exemples\      (FASTA de test)
+└── tools\         (outils externes facultatifs, voir ci-dessous)
+```
+
+Pour distribuer l'application, zipper **tout** le dossier `dist\Seqora` : l'exe seul ne
+fonctionne pas.
+
+## 3. Alignement multiple : Clustal Omega ou MAFFT
+
+Facultatif (onglet « Alignement multiple » et phylogénie sur séquences non alignées).
+Seqora cherche d'abord dans le `PATH`, puis dans `tools\` à côté de `Seqora.exe`, y compris
+dans un sous-dossier direct :
+
+- **Clustal Omega** : télécharger le binaire Windows sur <http://www.clustal.org/omega/> et
+  placer `clustalo.exe` (avec ses DLL éventuelles) dans `dist\Seqora\tools\`, ou décompresser
+  l'archive dans `tools\` telle quelle (`tools\clustal-omega-1.2.2-win64\clustalo.exe`).
+- **MAFFT** : décompresser la version Windows (« all-in-one ») de
+  <https://mafft.cbrc.jp/alignment/software/windows.html> dans `tools\` : Seqora utilise
+  `mafft.bat`.
+
+Si rien n'est trouvé, l'onglet affiche où déposer l'outil.
+
+## 4. Ce qui diffère de Linux
+
+- **Cache** (FASTA téléchargés, scénarios) : `%LOCALAPPDATA%\Seqora\cache` au lieu de
+  `~/.cache/seqora`.
+- **Réglages** (e-mail NCBI, thème, tailles des fenêtres) : registre Windows,
+  `HKEY_CURRENT_USER\Software\Seqora` (QSettings).
+- **Discord** (Rich Presence) : connexion directe à Discord pour Windows, sans le pont
+  socat/npiperelay de `lancer.sh`. Si Discord n'est pas lancé, rien ne s'affiche et
+  Seqora fonctionne normalement.
+- Le **bot Discord** (`bot/`) n'est pas inclus dans l'application.
+
+## 5. Problèmes courants
+
+**« Windows a protégé votre ordinateur » (SmartScreen).** L'exécutable n'est pas signé.
+Cliquer sur « Informations complémentaires », puis « Exécuter quand même ». Pour un zip
+téléchargé : clic droit sur le zip > Propriétés > cocher « Débloquer » *avant* de le
+décompresser.
+
+**L'antivirus supprime ou bloque `Seqora.exe`.** Faux positif fréquent avec PyInstaller
+(le mode onedir et l'absence d'UPX les limitent déjà). Restaurer le fichier depuis la
+quarantaine de Windows Defender (Sécurité Windows > Protection contre les virus > Historique
+de protection) et ajouter une exclusion pour le dossier `dist\Seqora`. Le signaler comme faux
+positif à Microsoft : <https://www.microsoft.com/wdsi/filesubmission>.
+
+**Rien ne s'affiche au lancement.** L'application n'a pas de console. Lancer depuis PowerShell :
+
+```powershell
+.\dist\Seqora\Seqora.exe --auto-verification rapport.txt; Get-Content rapport.txt
+```
+
+Chaque ligne `[ECHEC]` donne l'erreur complète.
+
+**« qt.qpa.plugin: Could not find the Qt platform plugin "windows" » ou DLL Qt manquante.**
+- Vérifier que le dossier `_internal\PySide6\plugins\platforms\qwindows.dll` existe.
+- Ne pas déplacer `Seqora.exe` hors de `dist\Seqora`.
+- Installer le *Microsoft Visual C++ Redistributable* 2015-2022 (x64) :
+  <https://aka.ms/vs/17/release/vc_redist.x64.exe>.
+- Reconstruire avec `-Propre`.
+- Le chemin du dossier doit rester court et sans caractères exotiques : préférer
+  `C:\Users\<toi>\seqora-build` à un dossier OneDrive synchronisé.
+
+**`pip` échoue sur une version figée de `requirements.txt`.** La version de Python est trop
+récente pour une roue précompilée : installer Python 3.12 et reconstruire avec `-Propre`.
+
+**Le script refuse de s'exécuter (« l'exécution de scripts est désactivée »).** Passer par
+`powershell -ExecutionPolicy Bypass -File .\build_windows.ps1`, qui ne modifie pas la
+politique du système.

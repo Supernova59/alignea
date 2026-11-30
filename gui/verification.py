@@ -1,0 +1,84 @@
+"""Auto-vérification du démarrage : `Seqora.exe --auto-verification rapport.txt`.
+
+Une application Windows sans console n'affiche rien quand elle échoue au démarrage ;
+cette option ouvre la fenêtre, exerce les briques les plus fragiles une fois empaquetées
+(données de Biopython, backend matplotlib Qt, plugins Qt, exemples embarqués), écrit un
+rapport puis quitte. Le rapport se termine par « RESULTAT OK » ou « RESULTAT ECHEC »."""
+import platform
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+
+OPTION = "--auto-verification"
+
+
+def fichier_rapport(argv):
+    """Chemin donné après --auto-verification, ou None si l'option est absente."""
+    if OPTION not in argv:
+        return None
+    i = argv.index(OPTION)
+    if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+        raise SystemExit(f"{OPTION} attend un chemin de fichier")
+    return Path(argv[i + 1])
+
+
+def verifier(fenetre, rapport):
+    """Exécute les vérifications sur la fenêtre principale et écrit le rapport ;
+    renvoie True si tout a réussi."""
+    from PySide6.QtGui import QGuiApplication
+    from core.alignement import aligner_complet
+    from core.chemins import dossier_application, dossier_cache
+    from core.dotplot import dotplot, tracer_dotplot
+    from core.genbank import lire_sequences
+    from core.msa import trouver_programme
+
+    lignes = [f"Seqora - auto-vérification ({platform.platform()}, Python {sys.version.split()[0]})"]
+    ok = True
+
+    def etape(nom, fonction):
+        nonlocal ok
+        try:
+            lignes.append(f"[ok]    {nom} : {fonction()}")
+        except Exception:
+            ok = False
+            lignes.append(f"[ECHEC] {nom}\n{traceback.format_exc()}")
+
+    etape("plugin Qt", QGuiApplication.platformName)
+    etape("empaquetée", lambda: bool(getattr(sys, "frozen", False)))
+    etape("dossier de l'application", dossier_application)
+    etape("dossier de cache", dossier_cache)
+    etape("alignement multiple", lambda: trouver_programme() or "absent (facultatif : tools/)")
+    exemples = dossier_application() / "exemples" / "trx2.fasta"
+    sequences = []
+    etape("exemples embarqués", lambda: sequences.extend(lire_sequences(str(exemples)))
+          or f"{len(sequences)} séquences dans {exemples.name}")
+
+    def alignement():
+        (_, a), (_, b) = sequences[:2]
+        score, la, _, _, _ = aligner_complet(a, b, "global", 1, -1, -10, -1, "BLOSUM62")
+        return f"score {score} (BLOSUM62 lue dans les données de Biopython)"
+    etape("alignement", alignement)
+
+    def figure():
+        (na, a), (nb, b) = sequences[:2]
+        fenetre.figure.clear()
+        tracer_dotplot(dotplot(a, b, 11, 6), fenetre.figure.add_subplot(111), na, nb)
+        fenetre.canvas.draw()
+        chemin = Path(tempfile.gettempdir()) / "seqora-verification.png"
+        fenetre.figure.savefig(chemin)
+        return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
+    etape("dotplot matplotlib (qtagg)", figure)
+
+    def entrez():
+        import Bio.Entrez
+        dtd = Path(Bio.Entrez.__file__).parent / "DTDs"
+        n = len(list(dtd.glob("*.dtd")))
+        if not n:
+            raise FileNotFoundError(f"aucune DTD dans {dtd}")
+        return f"{n} DTD Entrez présentes"
+    etape("données Entrez", entrez)
+
+    lignes.append("RESULTAT " + ("OK" if ok else "ECHEC"))
+    Path(rapport).write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    return ok

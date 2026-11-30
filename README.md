@@ -22,6 +22,10 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 ## Lancer
     ./lancer.sh        # ou : python main.py
 
+## Windows
+Application autonome `Seqora.exe` construite avec PyInstaller : voir [docs/windows.md](docs/windows.md)
+(`build_windows.ps1`, à lancer dans PowerShell).
+
 ## Ligne de commande (sans interface graphique)
 `seqora_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
 

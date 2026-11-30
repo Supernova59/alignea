@@ -1,0 +1,83 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""Construction Windows de Seqora avec PyInstaller (mode « onedir », sans console).
+
+À lancer via build_windows.ps1 (ou : python -m PyInstaller --noconfirm --clean seqora.spec).
+Résultat : dist/Seqora/Seqora.exe, avec à côté :
+  _internal/   Python, Qt, numpy, matplotlib, Biopython…
+  exemples/    FASTA de test (ouvrables depuis Fichier > Charger)
+  tools/       où déposer clustalo.exe ou MAFFT (alignement multiple, facultatif)
+Le bot Discord (bot/, discord.py) n'est pas inclus.
+"""
+import shutil
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+RACINE = Path(SPECPATH)
+ICONE = RACINE / "assets" / "seqora.ico"
+
+# Biopython lit des fichiers de données à l'exécution : matrices BLOSUM/PAM
+# (Bio/Align/substitution_matrices/data) et DTD/XSD pour Entrez.read (Bio/Entrez).
+datas = collect_data_files("Bio")
+
+hiddenimports = (
+    ["matplotlib.backends.backend_qtagg", "Bio.Entrez.Parser", "Bio.Blast.NCBIXML"]
+    + collect_submodules("Bio.Align")
+    # modules de l'application importés à l'intérieur de fonctions (chargement paresseux)
+    + collect_submodules("core")
+    + collect_submodules("gui")
+)
+
+excludes = [
+    "bot", "discord", "aiohttp",                 # le bot reste hors de l'application
+    "tkinter", "matplotlib.backends.backend_tkagg",
+    "pytest", "_pytest", "IPython",
+    "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
+    "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.Qt3DCore", "PySide6.QtQuick",
+    "PySide6.QtQml", "PySide6.QtMultimedia",
+]
+
+a = Analysis(
+    ["main.py"],
+    pathex=[str(RACINE)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    runtime_hooks=[],
+    excludes=excludes,
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,       # onedir : les DLL restent dans _internal/
+    name="Seqora",
+    console=False,               # application fenêtrée, sans console
+    icon=str(ICONE) if ICONE.exists() else None,
+    upx=False,                   # UPX augmente les faux positifs antivirus
+    debug=False,
+    strip=False,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="Seqora",
+)
+
+# À côté de Seqora.exe : exemples/ (accessibles à l'utilisateur) et tools/ (outils externes).
+DOSSIER = Path(DISTPATH) / "Seqora"
+shutil.copytree(RACINE / "exemples", DOSSIER / "exemples", dirs_exist_ok=True)
+(DOSSIER / "tools").mkdir(exist_ok=True)
+(DOSSIER / "tools" / "LISEZ-MOI.txt").write_text(
+    "Alignement multiple (facultatif) : déposez ici clustalo.exe (Clustal Omega)\n"
+    "ou le dossier de MAFFT pour Windows (contenant mafft.bat). Un sous-dossier issu\n"
+    "d'une archive décompressée convient aussi. Voir docs/windows.md.\n",
+    encoding="utf-8")

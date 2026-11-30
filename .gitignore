@@ -4,3 +4,9 @@ __pycache__/
 rapport.txt
 scripts/
 .env
+# construction Windows (PyInstaller) ; seqora.spec est suivi
+build/
+dist/
+.venv-win/
+*.spec
+!seqora.spec
