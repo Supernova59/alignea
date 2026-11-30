@@ -11,6 +11,7 @@ import io
 import logging
 import os
 import sys
+import threading
 import time
 import urllib.error
 
@@ -18,7 +19,7 @@ import discord
 from discord import app_commands
 
 from bot import format as fmt
-from core.blast import lancer_blast
+from core.blast import Annulation, lancer_blast
 
 log = logging.getLogger("seqora.bot")
 
@@ -136,7 +137,8 @@ def _fin_blast(utilisateur):
     """Libère l'utilisateur quand le thread BLAST se termine vraiment (même après un timeout)."""
     def rappel(tache):
         _blast_en_cours.discard(utilisateur)
-        if not tache.cancelled() and tache.exception():
+        if not tache.cancelled() and tache.exception() \
+                and not isinstance(tache.exception(), Annulation):
             log.info("BLAST de %s terminé en erreur : %r", utilisateur, tache.exception())
     return rappel
 
@@ -159,6 +161,7 @@ async def cmd_blast(interaction: discord.Interaction, programme: str,
         return
     _blast_en_cours.add(utilisateur)
     tache = None
+    arret = threading.Event()            # levé au timeout : le thread cesse d'interroger le NCBI
     try:
         await interaction.response.defer(thinking=True)
         try:
@@ -166,16 +169,19 @@ async def cmd_blast(interaction: discord.Interaction, programme: str,
             seq = fmt.sequence_blast(texte)
             await _attendre_tour_blast()
             tache = asyncio.ensure_future(
-                asyncio.to_thread(lancer_blast, seq, programme, base, maximum=hits))
+                asyncio.to_thread(lancer_blast, seq, programme, base, maximum=hits,
+                                  annule=arret.is_set))
             tache.add_done_callback(_fin_blast(utilisateur))
             resultats = await asyncio.wait_for(asyncio.shield(tache), BLAST_DELAI)
         except ValueError as e:          # entrée invalide, ou erreur renvoyée par le NCBI
             await interaction.followup.send(f"Erreur : {e}", ephemeral=True)
             return
         except asyncio.TimeoutError:
+            arret.set()
             await interaction.followup.send(
                 f"Le NCBI n'a pas répondu en {BLAST_DELAI // 60} minutes (serveurs surchargés ?). "
-                "Réessaie plus tard ; tu pourras relancer dès que la requête aura abouti côté NCBI.",
+                "La requête est abandonnée ; réessaie plus tard "
+                "(de préférence avec swissprot ou refseq_rna).",
                 ephemeral=True)
             return
         except (urllib.error.URLError, OSError) as e:

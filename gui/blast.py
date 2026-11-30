@@ -1,3 +1,4 @@
+import threading
 import time
 
 from PySide6.QtCore import QTimer
@@ -7,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
                                QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout)
 
-from core.blast import PROGRAMMES, lancer_blast
+from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
 from gui.travailleur import Travailleur
 
@@ -34,10 +35,16 @@ def _texte_alignement(h, largeur=60):
 
 
 class DialogueBlast(QDialog):
+    """Une seule tâche est « suivie » à la fois (self.tache) ; une tâche annulée continue
+    jusqu'à sa prochaine vérification d'annulation, son résultat est ignoré. Toutes les
+    tâches restent référencées (self.en_vol) tant que leur thread tourne : aucun QThread
+    n'est détruit en cours d'exécution."""
+
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.tache = None
+        self.en_vol = []
         self.hits = []
         self.debut = 0.0
         self.programme_calcule = "blastp"
@@ -63,8 +70,12 @@ class DialogueBlast(QDialog):
         self.maximum.setValue(10)
         self.btn = QPushButton("Lancer BLAST")
         self.btn.clicked.connect(self.lancer)
+        self.btn_annuler = QPushButton("Annuler")
+        self.btn_annuler.setEnabled(False)
+        self.btn_annuler.clicked.connect(self.annuler)
         for w in (QLabel("Séquence :"), self.cible, self.programme, self.base,
-                  QLabel("E ≤"), self.evalue, QLabel("hits"), self.maximum, self.btn):
+                  QLabel("E ≤"), self.evalue, QLabel("hits"), self.maximum, self.btn,
+                  self.btn_annuler):
             ligne.addWidget(w)
         layout.addLayout(ligne)
 
@@ -105,43 +116,78 @@ class DialogueBlast(QDialog):
 
     def _tic(self):
         self.etat.setText(f"Requête envoyée à NCBI… {int(time.time() - self.debut)} s "
-                          "(plusieurs minutes possibles)")
+                          "(NCBI est interrogé une fois par minute ; « Annuler » pour abandonner)")
+
+    def occupe(self):
+        return self.tache is not None and self.tache.isRunning()
+
+    def _boutons(self, libre):
+        self.btn.setEnabled(libre)
+        self.btn_hit.setEnabled(libre)
+        self.btn_annuler.setEnabled(not libre)
+
+    def _demarrer(self, fonction, args, apres, en_echec, arret=None):
+        tache = Travailleur(fonction, *args)
+        tache.arret = arret
+        self.en_vol.append(tache)
+        # les résultats d'une tâche annulée (qui n'est plus self.tache) sont ignorés
+        tache.termine.connect(lambda r, t=tache: t is self.tache and apres(r))
+        tache.echec.connect(lambda m, t=tache: t is self.tache and en_echec(m))
+        tache.finished.connect(lambda t=tache: self._oublier(t))
+        self.tache = tache
+        self._boutons(False)
+        tache.start()
+
+    def _oublier(self, tache):
+        tache.wait()
+        if tache in self.en_vol:
+            self.en_vol.remove(tache)
+
+    def _liberer(self):
+        self.minuteur.stop()
+        self.tache.wait()
+        self.tache = None
+        self._boutons(True)
 
     def lancer(self):
-        if self.tache is not None and self.tache.isRunning():
+        if self.occupe():
             return
         entree = self.fenetre.seqs.get(self.cible.currentText())
         if entree is None:
             QMessageBox.information(self, "BLAST", "Charge d'abord la séquence "
                                     f"{self.cible.currentText()}.")
             return
-        self.btn.setEnabled(False)
-        self.btn_hit.setEnabled(False)
         self.programme_calcule = self.programme.currentText()
         self.table.setRowCount(0)
         self.detail.clear()
+        self.hits = []
         self.debut = time.time()
         self.minuteur.start(1000)
         self._tic()
-        self.tache = Travailleur(lancer_blast, entree[1], self.programme.currentText(),
-                                 self.base.currentText(), float(self.evalue.currentText()),
-                                 self.maximum.value())
-        self.tache.termine.connect(self._fin)
-        self.tache.echec.connect(self._echec)
-        self.tache.start()
+        arret = threading.Event()
+        self._demarrer(lambda *a: lancer_blast(*a, annule=arret.is_set),
+                       (entree[1], self.programme.currentText(), self.base.currentText(),
+                        float(self.evalue.currentText()), self.maximum.value()),
+                       self._fin, self._echec, arret)
 
-    def _termine(self):
+    def annuler(self):
+        """Abandonne la tâche suivie : le thread s'arrête à sa prochaine vérification
+        (au plus la durée d'une requête HTTP en cours) et son résultat sera ignoré."""
+        if not self.occupe():
+            return
+        if self.tache.arret is not None:
+            self.tache.arret.set()
         self.minuteur.stop()
-        self.tache.wait()
-        self.btn.setEnabled(True)
-        self.btn_hit.setEnabled(True)
+        self.tache = None
+        self._boutons(True)
+        self.etat.setText("Requête annulée.")
 
     def _echec(self, message):
-        self._termine()
+        self._liberer()
         self.etat.setText(f"Erreur : {message}")
 
     def _fin(self, hits):
-        self._termine()
+        self._liberer()
         self.hits = hits
         self.etat.setText(f"{len(hits)} hit(s) en {int(time.time() - self.debut)} s"
                           if hits else "Aucun hit sous ce seuil.")
@@ -165,7 +211,7 @@ class DialogueBlast(QDialog):
         if not lignes or lignes[0].row() >= len(self.hits):
             QMessageBox.information(self, "BLAST", "Sélectionne d'abord un hit.")
             return
-        if self.tache is not None and self.tache.isRunning():
+        if self.occupe():
             return
         email = self.fenetre.email.text().strip()
         if not email:
@@ -173,38 +219,44 @@ class DialogueBlast(QDialog):
             return
         accession = self.hits[lignes[0].row()]["accession"]
         self.cle_hit = self.cible_hit.currentText()
-        self.btn.setEnabled(False)
-        self.btn_hit.setEnabled(False)
         self.etat.setText(f"Téléchargement de {accession}…")
-        self.tache = Travailleur(_telecharger, accession, email,
-                                 _base_ncbi(self.programme_calcule))
-        self.tache.termine.connect(self._hit_charge)
-        self.tache.echec.connect(self._hit_echec)
-        self.tache.start()
-
-    def _hit_fini(self):
-        self.tache.wait()
-        self.btn.setEnabled(True)
-        self.btn_hit.setEnabled(True)
+        self._demarrer(_telecharger, (accession, email, _base_ncbi(self.programme_calcule)),
+                       self._hit_charge, self._echec)
 
     def _hit_charge(self, chemin):
-        self._hit_fini()
+        self._liberer()
         self.fenetre.charger_chemin(self.cle_hit, str(chemin))
         self.etat.setText(f"Chargé en {self.cle_hit} : {chemin}")
 
-    def _hit_echec(self, message):
-        self._hit_fini()
-        self.etat.setText(f"Erreur : {message}")
-
     def _arreter(self):
-        if self.tache is not None and self.tache.isRunning():
-            self.tache.terminate()
-            self.tache.wait(1000)
+        """Fin de l'application : demande l'arrêt de toutes les tâches et les attend
+        (sans terminate(), qui fige Python s'il tue un thread tenant le GIL)."""
+        for tache in self.en_vol:
+            if tache.arret is not None:
+                tache.arret.set()
+        for tache in list(self.en_vol):
+            tache.wait((DELAI_RESEAU + 5) * 1000)
+
+    def demander_fermeture(self):
+        """'annuler', 'fond' ou 'rester' (méthode séparée pour les tests)."""
+        boite = QMessageBox(QMessageBox.Question, "BLAST en cours",
+                            "Une requête BLAST est en cours.", parent=self)
+        boite.setInformativeText("L'annuler, ou la laisser continuer en arrière-plan "
+                                 "(rouvre Analyses > BLAST pour voir le résultat) ?")
+        annuler = boite.addButton("Annuler la requête", QMessageBox.DestructiveRole)
+        fond = boite.addButton("Continuer en arrière-plan", QMessageBox.AcceptRole)
+        boite.addButton("Rester", QMessageBox.RejectRole)
+        boite.setDefaultButton(fond)
+        boite.exec()
+        return {annuler: "annuler", fond: "fond"}.get(boite.clickedButton(), "rester")
 
     def done(self, resultat):
-        if self.tache is not None and self.tache.isRunning():
-            self.hide()          # la requête continue ; rouvrir le bouton BLAST la retrouve
-            return
+        if self.occupe():
+            choix = self.demander_fermeture()
+            if choix == "rester":
+                return
+            if choix == "annuler":
+                self.annuler()
         super().done(resultat)
 
 

@@ -56,19 +56,126 @@ def test_xml_illisible():
         blast.analyser_xml(io.StringIO("<html>erreur</html>"))
 
 
-def test_lancer_blast_avec_faux_qblast(monkeypatch):
-    appels = []
+# extraits de vraies réponses du BLAST web (CMD=Put puis CMD=Get&FORMAT_OBJECT=SearchInfo)
+SOUMISSION = """<input name="RID" value="GVJ9TJUE014" type="hidden" />
+<!--QBlastInfoBegin
+    RID = GVJ9TJUE014
+    RTOE = 14
+QBlastInfoEnd
+-->"""
+ETAT = """<!--
+                QBlastInfoBegin
+	                Status={}
+                QBlastInfoEnd
+                -->"""
+PRET = ETAT.format("READY") + "\nQBlastInfoBegin\n\tThereAreHits=yes\nQBlastInfoEnd"
 
-    def faux_qblast(*args, **kw):
-        appels.append((args, kw))
-        return io.StringIO(_xml(DEUX_HITS))
 
-    monkeypatch.setattr(blast.NCBIWWW, "qblast", faux_qblast)
+def test_analyser_soumission():
+    assert blast.analyser_soumission(SOUMISSION) == ("GVJ9TJUE014", 14)
+    assert blast.analyser_soumission("    RID = ABC123\n") == ("ABC123", 0)
+    with pytest.raises(ValueError, match="Message ID#24 Error: Failed to read"):
+        blast.analyser_soumission('<ul class="msg"><li class="error"><p class="error">'
+                                  "Message ID#24 Error: Failed to read the Blast query</p>")
+    with pytest.raises(RuntimeError):
+        blast.analyser_soumission("<html>maintenance</html>")
+
+
+def test_analyser_etat():
+    assert blast.analyser_etat(ETAT.format("WAITING")) == "attente"
+    assert blast.analyser_etat(PRET) == "pret"
+    assert blast.analyser_etat(ETAT.format("READY") + "\n\tThereAreHits=no\n") == "vide"
+    assert blast.analyser_etat(ETAT.format("READY")) == "vide"
+    assert blast.analyser_etat(ETAT.format("FAILED")) == "echec"
+    assert blast.analyser_etat(ETAT.format("UNKNOWN")) == "inconnu"
+    assert blast.analyser_etat("<html>page inattendue</html>") == "inconnu"
+
+
+def test_pauses():
+    gen = blast.pauses(14)
+    assert [next(gen) for _ in range(4)] == [20, 60, 60, 60]   # au plus 1 interrogation / min
+    assert next(blast.pauses(45)) == 45
+    assert next(blast.pauses(600)) == 60
+
+
+def _faux_ncbi(monkeypatch, reponses):
+    """Remplace le réseau par une liste de réponses ; renvoie (requêtes, pauses)."""
+    requetes, attentes = [], []
+    reponses = iter(reponses)
+
+    def requete(parametres, envoyer=False):
+        requetes.append((parametres, envoyer))
+        return next(reponses)
+
+    def patienter(secondes, annule, pas=0.5):
+        attentes.append(secondes)
+        if annule is not None and annule():
+            raise blast.Annulation("annulée")
+
+    monkeypatch.setattr(blast, "_requete", requete)
+    monkeypatch.setattr(blast, "_patienter", patienter)
+    return requetes, attentes
+
+
+def test_lancer_blast_en_deux_temps(monkeypatch):
+    requetes, attentes = _faux_ncbi(monkeypatch, [SOUMISSION, ETAT.format("WAITING"),
+                                                  PRET, _xml(DEUX_HITS)])
     h = blast.lancer_blast("MSHY IELTEE\nNFES", programme="blastp", e_value=0.001, maximum=5)
-    assert len(h) == 2
-    args, kw = appels[0]
-    assert args == ("blastp", "swissprot", "MSHYIELTEENFES")
-    assert kw["expect"] == 0.001 and kw["hitlist_size"] == 5 and kw["format_type"] == "XML"
+    assert len(h) == 2 and h[0]["accession"] == "P10599"
+    put, envoyer = requetes[0]
+    assert envoyer and put["CMD"] == "Put" and put["PROGRAM"] == "blastp"
+    assert put["DATABASE"] == "swissprot" and put["QUERY"] == "MSHYIELTEENFES"
+    assert put["EXPECT"] == 0.001 and put["HITLIST_SIZE"] == 5
+    assert [r[0].get("FORMAT_OBJECT") for r in requetes[1:3]] == ["SearchInfo"] * 2
+    assert requetes[1][0]["RID"] == "GVJ9TJUE014"
+    assert requetes[3][0]["FORMAT_TYPE"] == "XML"
+    assert [a for a in attentes if a] == [20, 60]
+
+
+def test_lancer_blast_sans_hit_ni_xml(monkeypatch):
+    requetes, _ = _faux_ncbi(monkeypatch, [SOUMISSION, ETAT.format("READY")])
+    assert blast.lancer_blast("MSHYIELTEENFES") == []
+    assert len(requetes) == 2                       # pas de téléchargement du XML
+
+
+def test_lancer_blast_echec_et_rid_inconnu(monkeypatch):
+    for etat in ("FAILED", "UNKNOWN"):
+        _faux_ncbi(monkeypatch, [SOUMISSION, ETAT.format(etat)])
+        with pytest.raises(RuntimeError):
+            blast.lancer_blast("MSHYIELTEENFES")
+
+
+def test_lancer_blast_annulation(monkeypatch):
+    drapeau = {"annule": False}
+    reponses = iter([SOUMISSION, ETAT.format("WAITING"), ETAT.format("WAITING")])
+    requetes = []
+
+    def requete(parametres, envoyer=False):
+        requetes.append(parametres)
+        if len(requetes) == 2:
+            drapeau["annule"] = True                 # l'utilisateur clique « Annuler »
+        return next(reponses)
+
+    monkeypatch.setattr(blast, "_requete", requete)
+    monkeypatch.setattr(blast, "PREMIERE_ATTENTE", (0, 0))
+    with pytest.raises(blast.Annulation):
+        blast.lancer_blast("MSHYIELTEENFES", annule=lambda: drapeau["annule"])
+    assert len(requetes) == 2                        # plus aucune interrogation après
+
+
+def test_patienter_reagit_vite_a_l_annulation():
+    import time
+    debut = time.monotonic()
+    with pytest.raises(blast.Annulation):
+        blast._patienter(30, lambda: time.monotonic() - debut > 0.2, pas=0.05)
+    assert time.monotonic() - debut < 1
+
+
+def test_annulee_avant_soumission(monkeypatch):
+    requetes, _ = _faux_ncbi(monkeypatch, [])
+    with pytest.raises(blast.Annulation):
+        blast.lancer_blast("MSHYIELTEENFES", annule=lambda: True)
+    assert requetes == []
 
 
 def test_lancer_blast_validations():
@@ -83,10 +190,9 @@ def test_lancer_blast_validations():
 
 
 def test_lancer_tblastn_tblastx(monkeypatch):
-    appels = []
-    monkeypatch.setattr(blast.NCBIWWW, "qblast",
-                        lambda *a, **kw: appels.append(a) or io.StringIO(_xml(DEUX_HITS)))
+    requetes, _ = _faux_ncbi(monkeypatch, [SOUMISSION, PRET, _xml(DEUX_HITS)] * 2)
     blast.lancer_blast("MSHYIELTEENFES", programme="tblastn")
     blast.lancer_blast("ACGTACGTACGTAA", programme="tblastx", base="refseq_rna")
-    assert appels == [("tblastn", "nt", "MSHYIELTEENFES"),
-                      ("tblastx", "refseq_rna", "ACGTACGTACGTAA")]
+    puts = [(r["PROGRAM"], r["DATABASE"], r["QUERY"]) for r, envoyer in requetes if envoyer]
+    assert puts == [("tblastn", "nt", "MSHYIELTEENFES"),
+                    ("tblastx", "refseq_rna", "ACGTACGTACGTAA")]
