@@ -20,7 +20,7 @@ from core.sequences import complement_inverse
 from PySide6.QtWidgets import QCheckBox
 from PySide6.QtCore import QSettings
 from gui.travailleur import Travailleur
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QFontDatabase, QKeySequence
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 
@@ -100,31 +100,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         bareme.addStretch(1)
         layout.addLayout(bareme)
 
-        export = QHBoxLayout()
-        export.addWidget(QLabel("Exporter :"))
-        for texte, action in (("Dotplot (PNG/SVG)", self.exporter_dotplot),
-                              ("Alignement (texte)", self.exporter_texte),
-                              ("Alignement (FASTA)", self.exporter_fasta)):
-            bouton = QPushButton(texte)
-            bouton.clicked.connect(action)
-            export.addWidget(bouton)
-        btn_outils = QPushButton("Outils…")
-        btn_outils.clicked.connect(self.ouvrir_outils)
-        export.addWidget(btn_outils)
-        btn_trio = QPushButton("Comparer A/B/C…")
-        btn_trio.clicked.connect(self.ouvrir_trio)
-        export.addWidget(btn_trio)
-        btn_demo = QPushButton("Scénarios…")
-        btn_demo.clicked.connect(self.ouvrir_demo)
-        export.addWidget(btn_demo)
-        btn_blast = QPushButton("BLAST…")
-        btn_blast.clicked.connect(self.ouvrir_blast)
-        export.addWidget(btn_blast)
-        btn_cours = QPushButton("Cours…")
-        btn_cours.clicked.connect(self.ouvrir_cours)
-        export.addWidget(btn_cours)
-        export.addStretch(1)
-        layout.addLayout(export)
+        self._creer_menus()
 
         self.figure = Figure(figsize=(5, 5))
         self.canvas = FigureCanvasQTAgg(self.figure)
@@ -135,6 +111,50 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.sortie.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.sortie.setMaximumHeight(180)
         layout.addWidget(self.sortie)
+
+    def _creer_menus(self):
+        """Barre de menu : Fichier, Exporter, Analyses, Cours. self.actions[nom] → QAction."""
+        self.actions = {}
+
+        def ajouter(menu, nom, texte, slot, raccourci=None):
+            action = menu.addAction(texte)
+            action.triggered.connect(lambda _=False: slot())
+            if raccourci:
+                action.setShortcut(QKeySequence(raccourci))
+            self.actions[nom] = action
+            return action
+
+        barre = self.menuBar()
+        fichier = barre.addMenu("&Fichier")
+        ajouter(fichier, "charger_a", "Charger la séquence &A…", lambda: self.charger("A"), "Ctrl+O")
+        ajouter(fichier, "charger_b", "Charger la séquence &B…", lambda: self.charger("B"),
+                "Ctrl+Shift+O")
+        ajouter(fichier, "ncbi", "&Télécharger depuis NCBI", self.telecharger_menu)
+        fichier.addSeparator()
+        ajouter(fichier, "quitter", "&Quitter", self.close, QKeySequence.Quit)
+
+        export = barre.addMenu("&Exporter")
+        ajouter(export, "export_dotplot", "&Dotplot (PNG/SVG)…", self.exporter_dotplot)
+        ajouter(export, "export_texte", "Alignement (&texte)…", self.exporter_texte)
+        ajouter(export, "export_fasta", "Alignement (&FASTA)…", self.exporter_fasta)
+
+        analyses = barre.addMenu("&Analyses")
+        ajouter(analyses, "outils", "&Outils…", self.ouvrir_outils)
+        ajouter(analyses, "trio", "&Comparer A/B/C…", self.ouvrir_trio)
+        ajouter(analyses, "blast", "&BLAST…", self.ouvrir_blast)
+        ajouter(analyses, "demo", "&Scénarios…", self.ouvrir_demo)
+
+        cours = barre.addMenu("&Cours")
+        ajouter(cours, "cours", "Outils du &cours…", self.ouvrir_cours)
+
+    def telecharger_menu(self):
+        """Fichier > Télécharger : lance le téléchargement si une accession est saisie,
+        sinon place le curseur dans le champ accession."""
+        if self.accession.text().strip():
+            self.telecharger()
+        else:
+            self.accession.setFocus()
+            self.statusBar().showMessage("Saisis une accession NCBI puis relance Télécharger.", 5000)
 
     def charger(self, cle):
         reglages = QSettings("bioapp", "bioapp")
