@@ -1,11 +1,12 @@
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+                               QLineEdit, QPlainTextEdit, QPushButton,
                                QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from core.comparaison import choisir_bareme
 from core.motifs import chercher_motif
 from core.significativite import significativite
+from gui.dialogues import avertir, message, unique
 from gui.reglages import memoriser_geometrie, restaurer_geometrie
 from gui.travailleur import Travailleur
 
@@ -24,7 +25,7 @@ class DialogueOutils(QDialog):
         self.tache = None
         self.setWindowTitle("Annotation et recherche")
         self.resize(600, 460)
-        onglets = QTabWidget()
+        self.onglets = onglets = QTabWidget()
         onglets.addTab(self._onglet_motifs(), "Motifs (Prosite)")
         onglets.addTab(self._onglet_signif(), "Significativité")
         from gui.outils2 import page_hydro, page_msa, page_ncbi, page_orf
@@ -41,7 +42,7 @@ class DialogueOutils(QDialog):
     def _sequence(self, cle):
         entree = self.fenetre.seqs.get(cle)
         if entree is None:
-            QMessageBox.information(self, "Annotation et recherche", f"Charge d'abord la séquence {cle}.")
+            message(self, "Annotation et recherche", f"Charge d'abord la séquence {cle}.")
         return entree
 
     # ---------- motifs ----------
@@ -73,7 +74,7 @@ class DialogueOutils(QDialog):
         try:
             trouves = chercher_motif(seq, self.motif.text(), self.deux_brins.isChecked())
         except ValueError as e:
-            QMessageBox.warning(self, "Motif", str(e))
+            avertir(self, "Motif", str(e))
             return
         lignes = [f"{ident} : {len(trouves)} occurrence(s)", ""]
         lignes += [f"{t['brin']}  {t['debut']}–{t['fin']}  {t['sequence']}" for t in trouves]
@@ -148,17 +149,20 @@ class DialogueOutils(QDialog):
         self.res_signif.setPlainText(f"Erreur : {message}")
 
     def done(self, resultat):
+        # seulement masqué (instance unique) : les calculs en cours continuent
+        memoriser_geometrie(self, "outils")
+        super().done(resultat)
+
+    def attendre(self):
+        """Fin de l'application : attend les calculs en cours."""
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
         for nom in ("_page_msa", "_page_ncbi", "_page_phylo"):
             page = getattr(self, nom, None)
             if page is not None:
                 page.attendre()
-        memoriser_geometrie(self, "outils")
-        super().done(resultat)
 
 
 class OutilsMixin:
     def ouvrir_outils(self):
-        self._outils = DialogueOutils(self)
-        self._outils.show()
+        return unique(self, "_outils", DialogueOutils)

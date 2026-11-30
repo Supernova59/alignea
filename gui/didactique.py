@@ -1,11 +1,12 @@
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDoubleSpinBox,
-                               QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+                               QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget,
                                QVBoxLayout, QWidget)
 
 from core.pd import matrice_pd
 from core.stats import bareme_adn, bits_pour_evalue, evalue, pvalue
+from gui.dialogues import avertir, message, unique
 
 LONGUEUR_MAX = 40   # au-delà, la matrice devient illisible
 
@@ -16,12 +17,13 @@ class DialogueCours(QDialog):
         self.fenetre = fenetre
         self.setWindowTitle("Outils du cours")
         self.resize(720, 560)
-        onglets = QTabWidget()
+        self.onglets = onglets = QTabWidget()
         onglets.addTab(self._onglet_pd(), "Programmation dynamique")
         onglets.addTab(self._onglet_evalue(), "E-value / bit-score")
         onglets.addTab(self._onglet_bareme(), "Barème ADN")
         from gui.sequencage import page_sequencage
-        onglets.addTab(page_sequencage(self), "Séquençage")
+        self.page_sequencage = page_sequencage(self)
+        onglets.addTab(self.page_sequencage, "Séquençage")
         QVBoxLayout(self).addWidget(onglets)
 
     # ------------------------------------------------ programmation dynamique
@@ -70,7 +72,7 @@ class DialogueCours(QDialog):
     def calculer_pd(self):
         a, b = self.pd_a.text().strip(), self.pd_b.text().strip()
         if not a or not b or len(a) > LONGUEUR_MAX or len(b) > LONGUEUR_MAX:
-            QMessageBox.information(self, "Programmation dynamique",
+            message(self, "Programmation dynamique",
                                     f"Saisis deux séquences de 1 à {LONGUEUR_MAX} lettres.")
             return
         p = {k: v.value() for k, v in self.pd_params.items()}
@@ -132,7 +134,7 @@ class DialogueCours(QDialog):
                 self.ev_sortie.setText(f"il faut au moins {bits:.2f} bits "
                                        f"(soit {round(bits)} bits arrondis)")
         except ValueError as e:
-            QMessageBox.warning(self, "E-value", f"Valeur invalide : {e}")
+            avertir(self, "E-value", f"Valeur invalide : {e}")
 
     # ------------------------------------------------ barème ADN
     def _onglet_bareme(self):
@@ -172,12 +174,16 @@ class DialogueCours(QDialog):
             self.fenetre.params["match"].setValue(round(match, 1))
             self.fenetre.params["mismatch"].setValue(round(mismatch, 1))
         except TypeError:
-            QMessageBox.warning(self, "Barème", "Les cases du barème n'acceptent pas les décimales.")
+            avertir(self, "Barème", "Les cases du barème n'acceptent pas les décimales.")
             return
         self.bareme_sortie.setText(self.bareme_sortie.text() + "   → appliqué")
 
 
+    def attendre(self):
+        """Fin de l'application : attend le calcul de l'onglet Séquençage."""
+        self.page_sequencage.attendre()
+
+
 class CoursMixin:
     def ouvrir_cours(self):
-        self._cours = DialogueCours(self)
-        self._cours.show()
+        return unique(self, "_cours", DialogueCours)

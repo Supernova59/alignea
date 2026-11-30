@@ -1,12 +1,13 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from core.fasta import lire_fasta
 from core.fastq import (contenu_gc, lire_fastq, nettoyer, qualite_par_position,
                         statistiques_assemblage, vers_fastq)
+from gui.dialogues import avertir, message
 from gui.travailleur import Travailleur
 
 _TACHES = []   # références gardées pour qu'un thread en cours ne soit pas détruit
@@ -102,7 +103,7 @@ class PageSequencage(QWidget):
 
     def nettoyer(self):
         if not self.reads:
-            QMessageBox.information(self, "Séquençage", "Charge d'abord un FASTQ.")
+            message(self, "Séquençage", "Charge d'abord un FASTQ.")
             return
         self._lancer(nettoyer, (self.reads, self.seuil.value(), self.fenetre.value(),
                                 self.longueur_min.value(), self.adaptateur.text().strip()),
@@ -134,7 +135,7 @@ class PageSequencage(QWidget):
 
     def exporter(self):
         if not self.propres:
-            QMessageBox.information(self, "Export", "Aucun read nettoyé à exporter.")
+            message(self, "Export", "Aucun read nettoyé à exporter.")
             return
         chemin, _ = QFileDialog.getSaveFileName(self, "Exporter le FASTQ nettoyé",
                                                 "", "FASTQ (*.fastq *.fq)")

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
 
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
+from gui.dialogues import message, unique
 from gui.reglages import memoriser_geometrie, restaurer_geometrie
 from gui.travailleur import Travailleur
 
@@ -176,7 +177,7 @@ class DialogueBlast(QDialog):
             return
         entree = self.fenetre.seqs.get(self.cible.currentText())
         if entree is None:
-            QMessageBox.information(self, "BLAST", "Charge d'abord la séquence "
+            message(self, "BLAST", "Charge d'abord la séquence "
                                     f"{self.cible.currentText()}.")
             return
         self.programme_calcule = self.programme.currentText()
@@ -231,13 +232,13 @@ class DialogueBlast(QDialog):
     def charger_hit(self):
         lignes = self.table.selectionModel().selectedRows()
         if not lignes or lignes[0].row() >= len(self.hits):
-            QMessageBox.information(self, "BLAST", "Sélectionne d'abord un hit.")
+            message(self, "BLAST", "Sélectionne d'abord un hit.")
             return
         if self.occupe():
             return
         email = self.fenetre.email.text().strip()
         if not email:
-            QMessageBox.information(self, "BLAST", "Saisis ton e-mail dans la fenêtre principale.")
+            message(self, "BLAST", "Saisis ton e-mail dans la fenêtre principale.")
             return
         accession = self.hits[lignes[0].row()]["accession"]
         self.cle_hit = self.cible_hit.currentText()
@@ -249,6 +250,9 @@ class DialogueBlast(QDialog):
         self._liberer()
         self.fenetre.charger_chemin(self.cle_hit, str(chemin))
         self.etat.setText(f"Chargé en {self.cle_hit} : {chemin}")
+
+    def attendre(self):
+        self._arreter()
 
     def _arreter(self):
         """Fin de l'application : demande l'arrêt de toutes les tâches et les attend
@@ -269,6 +273,7 @@ class DialogueBlast(QDialog):
         fond = boite.addButton("Continuer en arrière-plan", QMessageBox.AcceptRole)
         boite.addButton("Rester", QMessageBox.RejectRole)
         boite.setDefaultButton(fond)
+        boite.setWindowModality(Qt.WindowModal)     # ne bloque que la fenêtre BLAST
         boite.exec()
         return {annuler: "annuler", fond: "fond"}.get(boite.clickedButton(), "rester")
 
@@ -285,7 +290,4 @@ class DialogueBlast(QDialog):
 
 class BlastMixin:
     def ouvrir_blast(self):
-        if getattr(self, "_blast", None) is None:
-            self._blast = DialogueBlast(self)
-        self._blast.show()
-        self._blast.raise_()
+        return unique(self, "_blast", DialogueBlast)

@@ -4,7 +4,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+                               QLineEdit, QPlainTextEdit, QPushButton,
                                QSpinBox, QVBoxLayout, QWidget)
 
 from core.alignement import type_sequence
@@ -12,6 +12,7 @@ from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophob
 from core.export import orfs_vers_gff3
 from core.fasta import lire_fasta
 from core.msa import aligner_multiple, conservation, trouver_programme, vers_fasta
+from gui.dialogues import avertir, message
 from gui.travailleur import Travailleur
 
 
@@ -54,7 +55,7 @@ def page_orf(dialogue):
             return
         ident, seq = entree
         if type_sequence(seq) != "nucleotide":
-            QMessageBox.information(dialogue, "ORF", "Cette séquence n'est pas de l'ADN.")
+            message(dialogue, "ORF", "Cette séquence n'est pas de l'ADN.")
             return
         orfs = chercher_orfs(seq, longueur.value(), deux_brins=deux.isChecked())
         dernier.update(ident=ident, orfs=orfs)
@@ -72,7 +73,7 @@ def page_orf(dialogue):
             return
         ident, seq = entree
         if type_sequence(seq) != "nucleotide":
-            QMessageBox.information(dialogue, "Traduction", "Cette séquence n'est pas de l'ADN.")
+            message(dialogue, "Traduction", "Cette séquence n'est pas de l'ADN.")
             return
         prot = traduire(seq, int(cadre.currentText()))
         blocs = [prot[i:i + 60] for i in range(0, len(prot), 60)]
@@ -81,7 +82,7 @@ def page_orf(dialogue):
 
     def exporter_gff3():
         if not dernier.get("orfs"):
-            QMessageBox.information(dialogue, "Export", "Aucun ORF à exporter.")
+            message(dialogue, "Export", "Aucun ORF à exporter.")
             return
         chemin, _ = QFileDialog.getSaveFileName(dialogue, "Exporter les ORF en GFF3",
                                                 "", "GFF3 (*.gff3 *.gff)")
@@ -93,7 +94,7 @@ def page_orf(dialogue):
             with open(chemin, "w", encoding="utf-8") as f:
                 f.write(orfs_vers_gff3(dernier["ident"], dernier["orfs"]))
         except OSError as e:
-            QMessageBox.warning(dialogue, "Export", f"Écriture impossible : {e}")
+            avertir(dialogue, "Export", f"Écriture impossible : {e}")
             return
         dialogue.fenetre.statusBar().showMessage(
             f"{len(dernier['orfs'])} ORF exporté(s) : {chemin}", 5000)
@@ -133,14 +134,14 @@ def page_hydro(dialogue):
             return
         ident, seq = entree
         if type_sequence(seq) == "nucleotide":
-            QMessageBox.information(dialogue, "Hydropathie",
+            message(dialogue, "Hydropathie",
                                     "Séquence nucléique : traduis-la d'abord (onglet ORF).")
             return
         try:
             profil = profil_hydropathie(seq, fenetre.value())
             regions = regions_hydrophobes(seq, fenetre.value())
         except ValueError as e:
-            QMessageBox.warning(dialogue, "Hydropathie", str(e))
+            avertir(dialogue, "Hydropathie", str(e))
             return
         figure.clear()
         ax = figure.add_subplot(111)
@@ -199,7 +200,7 @@ class PageMSA(QWidget):
         try:
             self.entrees = lire_fasta(chemin)
         except Exception as e:
-            QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
+            avertir(self, "Erreur", f"Lecture impossible : {e}")
             return
         self.nom_fichier = os.path.basename(chemin)
         self._maj_etat()
@@ -228,7 +229,7 @@ class PageMSA(QWidget):
             return
         seqs = self._toutes()
         if len(seqs) < 2:
-            QMessageBox.information(self, "Alignement multiple",
+            message(self, "Alignement multiple",
                                     "Charge un multi-FASTA (ou coche « Ajouter A et B »).")
             return
         self.btn_aligner.setEnabled(False)
@@ -261,7 +262,7 @@ class PageMSA(QWidget):
 
     def exporter(self):
         if not self.resultat:
-            QMessageBox.information(self, "Export", "Aucun alignement à exporter.")
+            message(self, "Export", "Aucun alignement à exporter.")
             return
         chemin, _ = QFileDialog.getSaveFileName(self, "Exporter l'alignement",
                                                 "", "FASTA (*.fasta *.fa)")
@@ -332,7 +333,7 @@ class PageNCBI(QWidget):
     def _email(self):
         email = self.dialogue.fenetre.email.text().strip()
         if not email:
-            QMessageBox.information(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
+            message(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
         return email
 
     def _lancer(self, fonction, args, apres):
@@ -378,7 +379,7 @@ class PageNCBI(QWidget):
     def charger(self):
         item = self.liste.currentItem()
         if item is None:
-            QMessageBox.information(self, "NCBI", "Sélectionne d'abord un résultat.")
+            message(self, "NCBI", "Sélectionne d'abord un résultat.")
             return
         email = self._email()
         if not email:

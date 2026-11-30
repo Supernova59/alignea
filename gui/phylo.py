@@ -5,12 +5,13 @@ import os
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                               QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout,
+                               QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout,
                                QWidget)
 
 from core.genbank import lire_sequences
 from core.phylo import (annoter, bootstrap, feuilles, matrice_distances, neighbor_joining,
                         upgma, vers_newick)
+from gui.dialogues import avertir, message
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
@@ -172,7 +173,7 @@ class PagePhylo(QWidget):
             if not entrees:
                 raise ValueError("aucune séquence trouvée")
         except Exception as e:
-            QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
+            avertir(self, "Erreur", f"Lecture impossible : {e}")
             return None, None
         return chemin, entrees
 
@@ -222,18 +223,18 @@ class PagePhylo(QWidget):
         self._maj_etat()
         entrees = noms_uniques(self._entrees())
         if len(entrees) < 3:
-            QMessageBox.information(self, "Phylogénie",
+            message(self, "Phylogénie",
                                     "Il faut au moins 3 séquences (A, B et C, ou un multi-FASTA).")
             return
         if len(entrees) > MAX_SEQUENCES:
-            QMessageBox.warning(self, "Phylogénie", f"Au plus {MAX_SEQUENCES} séquences.")
+            avertir(self, "Phylogénie", f"Au plus {MAX_SEQUENCES} séquences.")
             return
         alignees = self.alignees.isChecked()
         if not alignees:
             longueurs = [len(s) for _, s in entrees]
             cases = sum(a * b for i, a in enumerate(longueurs) for b in longueurs[i + 1:])
             if cases > MAX_CASES_TOTAL:
-                QMessageBox.warning(self, "Phylogénie",
+                avertir(self, "Phylogénie",
                                     "Séquences trop longues pour les aligner deux à deux : "
                                     "fais d'abord un alignement multiple, puis coche "
                                     "« Séquences déjà alignées ».")

@@ -2,7 +2,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog,
-                               QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+                               QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QTableWidget, QTableWidgetItem, QTabWidget, QTextEdit,
                                QVBoxLayout, QWidget)
 
@@ -11,6 +11,7 @@ from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
 from core.ncbi import telecharger_fasta
 from gui.couleurs import blocs_alignement, colorer_alignement
+from gui.dialogues import avertir, message, ramener, unique
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -93,7 +94,7 @@ class DialogueTrio(QDialog):
             if not entrees:
                 raise ValueError("aucune séquence trouvée")
         except Exception as e:
-            QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
+            avertir(self, "Erreur", f"Lecture impossible : {e}")
             return
         self.seq_c = entrees[0]
         self.label_c.setText(f"C : {entrees[0][0]} — {len(entrees[0][1])}")
@@ -101,7 +102,7 @@ class DialogueTrio(QDialog):
     def _email(self):
         email = self.fenetre.email.text().strip()
         if not email:
-            QMessageBox.information(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
+            message(self, "NCBI", "Saisis ton e-mail dans la fenêtre principale.")
         return email
 
     def telecharger_c(self):
@@ -142,8 +143,7 @@ class DialogueTrio(QDialog):
             self.page_recherche = PageNCBI(self, cibles=("C",),
                                            charger=lambda _cle, chemin: self._c_trouve(chemin))
             QVBoxLayout(self.recherche).addWidget(self.page_recherche)
-        self.recherche.show()
-        self.recherche.raise_()
+        ramener(self.recherche)
 
     def _c_trouve(self, chemin):
         self.charger_fichier_c(chemin)
@@ -154,7 +154,7 @@ class DialogueTrio(QDialog):
             return
         seqs = self.fenetre.seqs
         if not (seqs.get("A") and seqs.get("B") and self.seq_c):
-            QMessageBox.information(self, "Comparaison",
+            message(self, "Comparaison",
                                     "Charge A et B dans la fenêtre principale, puis C ici.")
             return
         sequences = {f"A ({seqs['A'][0]})": seqs["A"][1],
@@ -243,16 +243,20 @@ class DialogueTrio(QDialog):
         return page
 
     def done(self, resultat):
+        # le dialogue est seulement masqué (instance unique) : les calculs continuent
+        if self.recherche is not None:
+            self.recherche.hide()
+        super().done(resultat)
+
+    def attendre(self):
+        """Fin de l'application : attend les calculs et téléchargements en cours."""
         for tache in (self.tache, self.tache_c):
             if tache is not None and tache.isRunning():
                 tache.wait(10000)
         if self.recherche is not None:
             self.page_recherche.attendre()
-            self.recherche.hide()
-        super().done(resultat)
 
 
 class TrioMixin:
     def ouvrir_trio(self):
-        self._trio = DialogueTrio(self)
-        self._trio.show()
+        return unique(self, "_trio", DialogueTrio)

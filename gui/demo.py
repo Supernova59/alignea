@@ -1,8 +1,9 @@
 from pathlib import Path
 
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessageBox,
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget,
                                QPlainTextEdit, QPushButton, QVBoxLayout)
 
+from gui.dialogues import avertir, message, unique
 from gui.scenarios import SCENARIOS
 
 DOSSIER_DEMO = Path.home() / ".cache" / "seqora" / "demo"
@@ -48,7 +49,7 @@ class DialogueDemo(QDialog):
             return
         f = self.fenetre
         if getattr(f, "tache", None) is not None and f.tache.isRunning():
-            QMessageBox.information(self, "Scénarios", "Un calcul est déjà en cours.")
+            message(self, "Scénarios", "Un calcul est déjà en cours.")
             return
         sc = SCENARIOS[ligne]
         DOSSIER_DEMO.mkdir(parents=True, exist_ok=True)
@@ -69,7 +70,7 @@ class DialogueDemo(QDialog):
         if hasattr(f, "chk_rc"):
             f.chk_rc.setChecked(sc.get("rc", False))
         if manques:
-            QMessageBox.warning(self, "Scénarios",
+            avertir(self, "Scénarios",
                                 "Paramètre(s) non réglé(s) : " + ", ".join(manques))
         if sc["action"] == "dotplot":
             f.tracer()
@@ -79,5 +80,4 @@ class DialogueDemo(QDialog):
 
 class DemoMixin:
     def ouvrir_demo(self):
-        self._demo = DialogueDemo(self)
-        self._demo.show()
+        return unique(self, "_demo", DialogueDemo)

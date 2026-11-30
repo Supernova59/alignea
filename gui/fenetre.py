@@ -397,6 +397,12 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
     def closeEvent(self, event):
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
+        # dialogues (instances uniques, seulement masqués à la fermeture) : attendre
+        # leurs threads pour qu'aucun QThread ne soit détruit en cours d'exécution
+        for nom in ("_blast", "_outils", "_trio", "_cours", "_demo"):
+            dialogue = getattr(self, nom, None)
+            if dialogue is not None and hasattr(dialogue, "attendre"):
+                dialogue.attendre()
         self._memoriser_disposition()
         event.accept()
 
