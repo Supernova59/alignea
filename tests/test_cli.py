@@ -119,3 +119,32 @@ def test_evalue_parametres_invalides(capsys):
     assert main(["evalue", "--score", "50", "--m", "0", "--n", "10"]) == 1
     with pytest.raises(SystemExit):
         main(["evalue", "--score", "50"])
+
+
+# ---------------------------------------------------------------- fastq-clean
+def _fastq(tmp_path, *reads):
+    f = tmp_path / "r.fastq"
+    f.write_text("".join(f"@{i}\n{s}\n+\n{''.join(chr(q + 33) for q in qs)}\n" for i, s, qs in reads))
+    return str(f)
+
+
+def test_fastq_clean(tmp_path, capsys):
+    f = _fastq(tmp_path,
+               ("bon", "ACGT" * 10, [30] * 40),
+               ("fin_mauvaise", "GGCC" * 10, [30] * 32 + [5] * 8),
+               ("court", "ACGT" * 3, [30] * 12))
+    sortie_fq = tmp_path / "propre.fastq"
+    assert main(["fastq-clean", f, "--q", "20", "--out", str(sortie_fq)]) == 0
+    sortie = capsys.readouterr().out
+    assert "reads : 3 -> 2 (1 trop courts" in sortie and "tronqués : 1" in sortie
+    texte = sortie_fq.read_text().splitlines()
+    assert texte[0] == "@bon" and texte[4] == "@fin_mauvaise"
+    assert 30 <= len(texte[5]) < 40
+
+
+def test_fastq_clean_sans_sortie(tmp_path, capsys):
+    f = _fastq(tmp_path, ("r", "ACGT" * 10, [40] * 40))
+    assert main(["fastq-clean", f, "--min", "10"]) == 0
+    sortie = capsys.readouterr().out
+    assert "reads : 1 -> 1" in sortie and "GC après nettoyage : 50.0 %" in sortie
+    assert "FASTQ écrit" not in sortie

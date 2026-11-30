@@ -9,6 +9,7 @@ from core.alignement import aligner_complet, type_sequence
 from core.annotation import chercher_orfs
 from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
+from core.fastq import contenu_gc, lire_fastq, nettoyer, vers_fastq
 from core.genbank import lire_sequences
 from core.motifs import chercher_motif
 from core.stats import evalue, pvalue, score_en_bits
@@ -129,8 +130,35 @@ def _parser_evalue(sous):
     p.set_defaults(func=cmd_evalue)
 
 
+# ---------------------------------------------------------------- fastq-clean
+def cmd_fastq_clean(args):
+    reads = lire_fastq(args.fichier)
+    gardes, st = nettoyer(reads, args.q, args.fenetre, args.min, args.adaptateur)
+    gc = contenu_gc("".join(r["seq"] for r in gardes))
+    print(f"reads : {st['reads_avant']} -> {st['reads_apres']} "
+          f"({st['trop_courts']} trop courts < {args.min} pb)")
+    print(f"bases : {st['bases_avant']} -> {st['bases_apres']}")
+    print(f"tronqués : {st['tronques']} | adaptateurs retirés : {st['adaptateurs']}")
+    print(f"GC après nettoyage : {gc:.1f} %")
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(vers_fastq(gardes))
+        print(f"FASTQ écrit : {args.out}")
+
+
+def _parser_fastq_clean(sous):
+    p = sous.add_parser("fastq-clean", help="nettoyer un FASTQ (adaptateur, qualité, longueur)")
+    p.add_argument("fichier")
+    p.add_argument("--q", type=int, default=20, help="qualité moyenne minimale (fenêtre)")
+    p.add_argument("--fenetre", type=int, default=4, help="taille de la fenêtre glissante")
+    p.add_argument("--min", type=int, default=30, help="longueur minimale gardée")
+    p.add_argument("--adaptateur", default="", help="séquence d'adaptateur 3' à retirer")
+    p.add_argument("--out", help="FASTQ nettoyé à écrire")
+    p.set_defaults(func=cmd_fastq_clean)
+
+
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue)
+SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue, _parser_fastq_clean)
 
 
 def construire_parser():
