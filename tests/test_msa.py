@@ -27,7 +27,7 @@ def test_aligner_multiple_avec_faux_programme(tmp_path):
 
 
 def test_programme_absent(monkeypatch):
-    monkeypatch.setattr(msa, "trouver_programme", lambda: None)
+    monkeypatch.setattr(msa, "trouver_programme", lambda dossiers=None: None)
     with pytest.raises(RuntimeError):
         msa.aligner_multiple([("a", "AC"), ("b", "AC")])
 
@@ -50,3 +50,33 @@ def test_conservation():
 
 def test_vers_fasta():
     assert msa.vers_fasta([("a", "AC-T"), ("b", "ACGT")], largeur=2) == ">a\nAC\n-T\n>b\nAC\nGT\n"
+
+
+def _executable(chemin):
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text("")
+    chemin.chmod(0o755)
+    return chemin
+
+
+def test_trouver_programme_path_puis_tools(monkeypatch, tmp_path):
+    chemins_path = {}
+    monkeypatch.setattr(msa.shutil, "which", lambda nom: chemins_path.get(nom))
+    assert msa.trouver_programme([tmp_path]) is None
+    mafft = _executable(tmp_path / "mafft-win" / "mafft.bat")
+    assert msa.trouver_programme([tmp_path, tmp_path / "mafft-win"]) == str(mafft)
+    clustalo = _executable(tmp_path / "clustalo.exe")
+    assert msa.trouver_programme([tmp_path]) == str(clustalo)        # Clustal Omega d'abord
+    chemins_path["clustalo"] = "/usr/bin/clustalo"
+    assert msa.trouver_programme([tmp_path]) == "/usr/bin/clustalo"  # le PATH d'abord
+
+
+def test_trouver_programme_ignore_non_executable(monkeypatch, tmp_path):
+    monkeypatch.setattr(msa.shutil, "which", lambda nom: None)
+    (tmp_path / "clustalo").write_text("")                           # pas exécutable
+    assert msa.trouver_programme([tmp_path]) is None
+
+
+def test_conseil_installation():
+    assert "tools" in msa.conseil_installation("win32")
+    assert "apt" in msa.conseil_installation("linux")

@@ -1,7 +1,9 @@
 from pathlib import Path
 from Bio import Entrez
 
-CACHE = Path.home() / ".cache" / "seqora"
+from core.chemins import dossier_cache
+
+CACHE = dossier_cache()
 PREFIXES_PROTEINE = ("NP_", "XP_", "YP_", "WP_")
 
 

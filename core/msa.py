@@ -1,20 +1,47 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+from pathlib import Path
 
+from core.chemins import dossiers_outils
 from core.fasta import lire_fasta
 
 PROGRAMMES = ("clustalo", "mafft")
+# noms de fichier cherchés dans tools/ (Windows : clustalo.exe, mafft.bat)
+FICHIERS = {"clustalo": ("clustalo", "clustalo.exe"),
+            "mafft": ("mafft", "mafft.bat", "mafft.exe")}
+# pas de fenêtre console qui surgit quand l'application Windows (sans console) lance l'outil
+SANS_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def trouver_programme():
-    """Chemin du premier programme d'alignement multiple installé, ou None."""
+def trouver_programme(dossiers=None):
+    """Chemin du premier programme d'alignement multiple trouvé, ou None : Clustal Omega
+    puis MAFFT, chacun d'abord dans le PATH puis dans tools/ à côté de l'application.
+    dossiers : où chercher hors PATH (défaut : core.chemins.dossiers_outils())."""
+    if dossiers is None:
+        dossiers = dossiers_outils()
     for nom in PROGRAMMES:
         chemin = shutil.which(nom)
         if chemin:
             return chemin
+        for dossier in dossiers:
+            for fichier in FICHIERS[nom]:
+                candidat = Path(dossier) / fichier
+                if candidat.is_file() and os.access(candidat, os.X_OK):
+                    return str(candidat)
     return None
+
+
+def conseil_installation(systeme=None):
+    """Message quand aucun programme d'alignement multiple n'est trouvé."""
+    if (systeme or sys.platform) == "win32":
+        return ("aucun programme d'alignement multiple trouvé : place clustalo.exe "
+                "(Clustal Omega) dans le dossier tools à côté de Seqora.exe "
+                "(voir docs/windows.md)")
+    return ("aucun programme d'alignement multiple trouvé "
+            "(installe-le avec : sudo apt install clustalo)")
 
 
 def _commande(programme, entree, sortie):
@@ -34,8 +61,7 @@ def aligner_multiple(sequences, programme=None, delai=300):
         raise ValueError("il faut au moins 2 séquences")
     programme = programme or trouver_programme()
     if programme is None:
-        raise RuntimeError("aucun programme d'alignement multiple trouvé "
-                           "(installe-le avec : sudo apt install clustalo)")
+        raise RuntimeError(conseil_installation())
     with tempfile.TemporaryDirectory() as dossier:
         entree = os.path.join(dossier, "entree.fasta")
         sortie = os.path.join(dossier, "sortie.fasta")
@@ -43,7 +69,8 @@ def aligner_multiple(sequences, programme=None, delai=300):
             for i, (ident, seq) in enumerate(sequences):
                 f.write(f">s{i}\n{seq}\n")   # identifiants neutres : pas de caractère spécial
         commande, fichier_stdout = _commande(programme, entree, sortie)
-        res = subprocess.run(commande, capture_output=True, text=True, timeout=delai)
+        res = subprocess.run(commande, capture_output=True, text=True, timeout=delai,
+                             creationflags=SANS_CONSOLE)
         if res.returncode != 0:
             raise RuntimeError(f"{os.path.basename(programme)} a échoué : {res.stderr.strip()[:300]}")
         if fichier_stdout:

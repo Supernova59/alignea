@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
@@ -88,7 +89,7 @@ def page_orf(dialogue):
                                                 "", "GFF3 (*.gff3 *.gff)")
         if not chemin:
             return
-        if "." not in chemin.rsplit("/", 1)[-1]:
+        if "." not in Path(chemin).name:
             chemin += ".gff3"
         try:
             with open(chemin, "w", encoding="utf-8") as f:
@@ -268,7 +269,7 @@ class PageMSA(QWidget):
                                                 "", "FASTA (*.fasta *.fa)")
         if not chemin:
             return
-        if "." not in chemin.rsplit("/", 1)[-1]:
+        if "." not in Path(chemin).name:
             chemin += ".fasta"
         with open(chemin, "w", encoding="utf-8") as f:
             f.write(vers_fasta(self.resultat))

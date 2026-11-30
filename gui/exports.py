@@ -8,7 +8,7 @@ class ExportMixin:
         chemin, _ = QFileDialog.getSaveFileName(self, titre, "", filtre)
         if not chemin:
             return None
-        if "." not in chemin.rsplit("/", 1)[-1]:
+        if "." not in Path(chemin).name:
             chemin += extension
         return chemin
 

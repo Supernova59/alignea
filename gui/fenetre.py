@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -318,7 +320,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             self, "Ouvrir un FASTA", reglages.value("dossier", ""),
             "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
         if chemin:
-            reglages.setValue("dossier", chemin.rsplit("/", 1)[0] if "/" in chemin else "")
+            reglages.setValue("dossier", str(Path(chemin).parent))
         if not chemin:
             return
         self.charger_chemin(cle, chemin)

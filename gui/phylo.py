@@ -1,6 +1,7 @@
 """Onglet « Phylogénie » du dialogue Annotation et recherche : arbre UPGMA / NJ
 à partir de A, B, C ou d'un multi-FASTA. Calculs dans core.phylo ; dessin matplotlib ici."""
 import os
+from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
@@ -291,7 +292,7 @@ class PagePhylo(QWidget):
                                                 "Newick (*.nwk *.newick *.tre)")
         if not chemin:
             return
-        if "." not in chemin.rsplit("/", 1)[-1]:
+        if "." not in Path(chemin).name:
             chemin += ".nwk"
         with open(chemin, "w", encoding="utf-8") as f:
             f.write(self.newick + "\n")

@@ -1,12 +1,11 @@
-from pathlib import Path
-
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget,
                                QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from gui.dialogues import FenetreOutil, avertir, message, unique
+from core.ncbi import CACHE
 from gui.scenarios import SCENARIOS
 
-DOSSIER_DEMO = Path.home() / ".cache" / "seqora" / "demo"
+DOSSIER_DEMO = CACHE / "demo"
 
 
 class DialogueDemo(FenetreOutil):

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtGui import QFontDatabase
@@ -141,7 +143,7 @@ class PageSequencage(QWidget):
                                                 "", "FASTQ (*.fastq *.fq)")
         if not chemin:
             return
-        if "." not in chemin.rsplit("/", 1)[-1]:
+        if "." not in Path(chemin).name:
             chemin += ".fastq"
         with open(chemin, "w", encoding="utf-8") as f:
             f.write(vers_fastq(self.propres))
