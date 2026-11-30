@@ -21,6 +21,7 @@ from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
 from gui.theme import CHOIX, appliquer_theme, police_mono
+from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
@@ -125,6 +126,17 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.spin.setValue(8)
         self.spin.setToolTip("longueur des mots comparés (k)")
         forme.addRow("Fenêtre :", self.spin)
+        self.seuil = QSpinBox()
+        self.seuil.setRange(1, self.spin.value())
+        self.seuil.setValue(self.spin.value())
+        self.seuil.setSuffix(f" sur {self.spin.value()}")
+        self.seuil.setToolTip("nombre minimum de correspondances dans la fenêtre "
+                              "(égal à la fenêtre : correspondance exacte).\n"
+                              "Défauts : ADN 8 sur 8 ; protéines 6 sur 11.")
+        forme.addRow("Stringence :", self.seuil)
+        self._fenetre_dot = self.spin.value()
+        self._nature_dot = "nucleotide"
+        self.spin.valueChanged.connect(self._fenetre_changee)
         self.chk_rc = QCheckBox("B en complément inverse")
         forme.addRow(self.chk_rc)
         self.btn_dot = QPushButton("Dotplot")
@@ -163,6 +175,24 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         grille.setColumnStretch(1, 1)
         grille.setColumnStretch(3, 1)
         return cadre
+
+    def _fenetre_changee(self, fenetre):
+        seuil = ajuster_seuil(self.seuil.value(), self._fenetre_dot, fenetre)
+        self._fenetre_dot = fenetre
+        self.seuil.setMaximum(fenetre)
+        self.seuil.setValue(seuil)
+        self.seuil.setSuffix(f" sur {fenetre}")
+
+    def _stringence_selon_type(self):
+        """Applique les défauts quand la nature des séquences change (ADN ↔ protéines),
+        sans écraser un réglage fait pour la même nature."""
+        actuelle = nature(self.types.values())
+        if actuelle == self._nature_dot:
+            return
+        self._nature_dot = actuelle
+        fenetre, seuil = stringence_par_defaut(self.types.values())
+        self.spin.setValue(fenetre)
+        self.seuil.setValue(seuil)
 
     def _creer_menus(self):
         """Barre de menu : Fichier, Exporter, Analyses, Apprendre. self.actions[nom] → QAction."""
@@ -252,6 +282,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.types[cle] = type_sequence(seq)
         unite = "pb" if self.types[cle] == "nucleotide" else "aa"
         self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
+        self._stringence_selon_type()
         self.maj_etat()
 
     def statut(self, texte):
@@ -334,16 +365,16 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             b = complement_inverse(b)
             id_b = f"{id_b} (compl. inverse)"
         self.noms_dot = (id_a, id_b)
-        self.k_dot = self.spin.value()
+        self.k_dot = (self.seuil.value(), self.spin.value())
         self.lancer(f"Dotplot de {id_a} vs {id_b}", dotplot,
-                    self._afficher_dotplot, a, b, self.spin.value())
+                    self._afficher_dotplot, a, b, self.spin.value(), self.seuil.value())
 
     def _afficher_dotplot(self, matrice):
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
         self.figure.tight_layout()          # sinon l'étiquette de l'axe x est coupée
         self.canvas.draw()
-        self.etat_resultat.setText("Dernier : dotplot k={} ({} vs {})".format(self.k_dot, *self.noms_dot))
+        self.etat_resultat.setText("Dernier : dotplot {}/{} ({} vs {})".format(*self.k_dot, *self.noms_dot))
         self.zone.setCurrentIndex(1)
         self.maj_etat()
 

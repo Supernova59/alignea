@@ -16,14 +16,14 @@ from gui.travailleur import Travailleur
 MAX_CASES = 25_000_000
 
 
-def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False):
+def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_dot=None):
     resultats = comparer(sequences, mode=mode, matrice_auto=matrice_auto, **bareme)
     matrices = {}
     for r in resultats:
         a, b = sequences[r["a"]].upper(), sequences[r["b"]].upper()
         if len(a) * len(b) <= MAX_CASES:
             try:
-                matrices[(r["a"], r["b"])] = dotplot(a, b, fenetre=fenetre_dot)
+                matrices[(r["a"], r["b"])] = dotplot(a, b, fenetre=fenetre_dot, seuil=seuil_dot)
             except ValueError:
                 pass
     return resultats, matrices
@@ -95,7 +95,8 @@ class DialogueTrio(QDialog):
         self.onglets.clear()
         self.onglets.addTab(QLabel("Calcul en cours…"), "Résumé")
         self.tache = Travailleur(_calculer, sequences, self.mode.currentText(),
-                                 bareme, self.fenetre.spin.value(), self.chk_auto.isChecked())
+                                 bareme, self.fenetre.spin.value(), self.chk_auto.isChecked(),
+                                 self.fenetre.seuil.value())
         self.tache.termine.connect(self._fin)
         self.tache.echec.connect(self._echec)
         self.tache.start()
