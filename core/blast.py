@@ -26,7 +26,8 @@ def analyser_xml(source, maximum=10):
         hsp = aln.hsps[0]
         hits.append({
             "accession": aln.accession,
-            "titre": aln.hit_def or aln.title,
+            # NCBI fusionne les entrées identiques : "desc1 >gi|...|desc2" → garder desc1
+            "titre": (aln.hit_def or aln.title).split(" >")[0],
             "longueur": aln.length,
             "evalue": hsp.expect,
             "score": hsp.score,

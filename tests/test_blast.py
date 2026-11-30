@@ -38,6 +38,14 @@ def test_analyser_deux_hits():
     assert h[1]["titre"] == "Thioredoxin 1" and h[1]["longueur"] == 109
 
 
+
+def test_analyser_description_fusionnee():
+    titre = ("Homo sapiens TXN mRNA &gt;gi|1894803099|ref|NM_001244938.2| "
+             "Homo sapiens thioredoxin, transcript variant 2")
+    h = blast.analyser_xml(io.StringIO(_xml(_hit(1, "NM_003329", titre, 500,
+                                                 _hsp(1, 100, 1, 100, 100, 100, "0")))))
+    assert h[0]["titre"] == "Homo sapiens TXN mRNA"
+
 def test_analyser_maximum_et_vide():
     assert len(blast.analyser_xml(io.StringIO(_xml(DEUX_HITS)), maximum=1)) == 1
     assert blast.analyser_xml(io.StringIO(_xml())) == []
