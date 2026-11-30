@@ -1,6 +1,5 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QHBoxLayout, QLabel, QMessageBox, QPushButton,
@@ -11,6 +10,7 @@ from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
 from gui.couleurs import blocs_alignement, colorer_alignement
+from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
 MAX_CASES = 25_000_000
@@ -63,7 +63,7 @@ class DialogueTrio(QDialog):
         layout.addWidget(self.onglets, 1)
 
     def charger_c(self):
-        reglages = QSettings("bioapp", "bioapp")
+        reglages = parametres()
         chemin, _ = QFileDialog.getOpenFileName(
             self, "Ouvrir la séquence C", reglages.value("dossier", ""),
             "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")

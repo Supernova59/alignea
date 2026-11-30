@@ -1,7 +1,7 @@
 from pathlib import Path
 from Bio import Entrez
 
-CACHE = Path.home() / ".cache" / "bioapp"
+CACHE = Path.home() / ".cache" / "seqora"
 PREFIXES_PROTEINE = ("NP_", "XP_", "YP_", "WP_")
 
 

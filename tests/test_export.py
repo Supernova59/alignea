@@ -33,7 +33,7 @@ def test_orfs_vers_gff3_colonnes():
     assert len(lignes) == 3
     cols_1 = lignes[1].split("\t")
     assert len(cols_1) == 9
-    assert cols_1 == ["seq_test", "bioapp", "ORF", "10", "99", ".", "+", "0", "ID=orf_1;frame=1;length_aa=29"]
+    assert cols_1 == ["seq_test", "Seqora", "ORF", "10", "99", ".", "+", "0", "ID=orf_1;frame=1;length_aa=29"]
     cols_2 = lignes[2].split("\t")
     assert cols_2[6] == "-"
     assert cols_2[8] == "ID=orf_2;frame=-2;length_aa=49"

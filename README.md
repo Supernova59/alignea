@@ -1,4 +1,4 @@
-# bioapp
+# Seqora
 
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
@@ -23,16 +23,16 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
     ./lancer.sh        # ou : python main.py
 
 ## Ligne de commande (sans interface graphique)
-`bioapp_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
+`seqora_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
 
-    python bioapp_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
-    python bioapp_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
-    python bioapp_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
-    python bioapp_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
-    python bioapp_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
-    python bioapp_cli.py n50 contigs.fasta
+    python seqora_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
+    python seqora_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
+    python seqora_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
+    python seqora_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
+    python seqora_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
+    python seqora_cli.py n50 contigs.fasta
 
-`python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
+`python seqora_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 
 ## Bot Discord
 `bot/bot.py` (discord.py, commandes slash `/evalue`, `/orf`, `/align`, `/n50`) réutilise `core/` ;

@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessa
 
 from gui.scenarios import SCENARIOS
 
-DOSSIER_DEMO = Path.home() / ".cache" / "bioapp" / "demo"
+DOSSIER_DEMO = Path.home() / ".cache" / "seqora" / "demo"
 
 
 class DialogueDemo(QDialog):

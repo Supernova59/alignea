@@ -1,4 +1,4 @@
-"""Bot Discord de bioapp (commandes slash). Les calculs viennent de core/ via bot/format.py.
+"""Bot Discord de Seqora (commandes slash). Les calculs viennent de core/ via bot/format.py.
 
 Lancer depuis la racine du projet :
     pip install -r bot/requirements.txt
@@ -20,7 +20,7 @@ from discord import app_commands
 from bot import format as fmt
 from core.blast import lancer_blast
 
-log = logging.getLogger("bioapp.bot")
+log = logging.getLogger("seqora.bot")
 
 
 class Bot(discord.Client):

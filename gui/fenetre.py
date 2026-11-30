@@ -1,4 +1,4 @@
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
@@ -20,6 +20,7 @@ from gui.trio import TrioMixin
 from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
+from gui.reglages import reglages as parametres
 from gui.theme import CHOIX, appliquer_theme, police_mono
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
@@ -34,8 +35,8 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         super().__init__()
         self.presence = presence
         self.tache = None
-        self.setWindowTitle("bioapp")
-        self.choix_theme = QSettings("bioapp", "bioapp").value("theme", "systeme")
+        self.setWindowTitle("Seqora")
+        self.choix_theme = parametres().value("theme", "systeme")
         if self.choix_theme not in CHOIX:
             self.choix_theme = "systeme"
         appliquer_theme(QApplication.instance(), self.choix_theme)
@@ -103,7 +104,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.accession = QLineEdit()
         self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")
         self.accession.returnPressed.connect(self.telecharger_menu)
-        self.email = QLineEdit(QSettings("bioapp", "bioapp").value("email", ""))
+        self.email = QLineEdit(parametres().value("email", ""))
         self.email.setPlaceholderText("e-mail (requis par NCBI)")
         self.cible = QComboBox()
         self.cible.addItems(["A", "B"])
@@ -241,7 +242,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
 
     def changer_theme(self, choix):
         self.choix_theme = choix
-        QSettings("bioapp", "bioapp").setValue("theme", choix)
+        parametres().setValue("theme", choix)
         appliquer_theme(QApplication.instance(), choix)
 
     def _schema_systeme(self, _schema):
@@ -258,7 +259,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             self.statusBar().showMessage("Saisis une accession NCBI puis relance Télécharger.", 5000)
 
     def charger(self, cle):
-        reglages = QSettings("bioapp", "bioapp")
+        reglages = parametres()
         chemin, _ = QFileDialog.getOpenFileName(
             self, "Ouvrir un FASTA", reglages.value("dossier", ""),
             "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
@@ -419,7 +420,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
 
     def telecharger(self):
         email = self.email.text().strip()
-        QSettings("bioapp", "bioapp").setValue("email", email)
+        parametres().setValue("email", email)
         accession = self.accession.text().strip()
         self.cible_tel = self.cible.currentText()
         self.lancer(f"Téléchargement de {accession}", telecharger_fasta,

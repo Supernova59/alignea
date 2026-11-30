@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from bioapp_cli import main
+from seqora_cli import main
 
 
 def _fasta(tmp_path, nom, *entrees):
@@ -15,7 +15,7 @@ def _fasta(tmp_path, nom, *entrees):
 
 def test_cli_sans_gui():
     # sous-processus : les autres tests ont pu importer gui/ dans ce même interpréteur
-    code = ("import sys, bioapp_cli; "
+    code = ("import sys, seqora_cli; "
             "assert not [m for m in sys.modules if m.split('.')[0] in ('gui', 'PySide6', 'matplotlib')]")
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parent.parent)
 
@@ -69,7 +69,7 @@ def test_orf_liste_et_gff3(tmp_path, capsys):
     lignes = sortie_gff.read_text().splitlines()
     assert lignes[0] == "##gff-version 3" and lignes.count("##gff-version 3") == 1
     assert [l.split("\t")[:5] for l in lignes[1:]] == [
-        ["s1", "bioapp", "ORF", "3", "23"], ["s2", "bioapp", "ORF", "5", "25"]]
+        ["s1", "Seqora", "ORF", "3", "23"], ["s2", "Seqora", "ORF", "5", "25"]]
 
 
 def test_orf_seuil_et_proteine(tmp_path, capsys):
