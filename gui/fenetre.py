@@ -35,6 +35,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.setWindowTitle("bioapp")
         self.seqs = {"A": None, "B": None}  # (identifiant, séquence)
         self.labels = {}
+        self.types = {"A": None, "B": None}  # type_sequence mis en cache au chargement
 
         centre = QWidget()
         self.setCentralWidget(centre)
@@ -70,6 +71,12 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         disposition.addWidget(self.sortie)
         self.zone.addWidget(resultats)
         layout.addWidget(self.zone, 1)
+
+        # barre d'état : messages temporaires à gauche, état permanent à droite
+        self.etat_seqs, self.etat_mode, self.etat_resultat = QLabel(), QLabel(), QLabel("aucun résultat")
+        for w in (self.etat_seqs, self.etat_mode, self.etat_resultat):
+            self.statusBar().addPermanentWidget(w)
+        self.mode.currentTextChanged.connect(self.maj_etat)
 
         self._occupe = False
         self.accession.textChanged.connect(self.maj_etat)
@@ -217,7 +224,8 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.seqs[cle] = entrees[0]  # première séquence du fichier
         ident, seq = entrees[0]
         suite = f" (+{len(entrees) - 1} ignorées)" if len(entrees) > 1 else ""
-        unite = "pb" if type_sequence(seq) == "nucleotide" else "aa"
+        self.types[cle] = type_sequence(seq)
+        unite = "pb" if self.types[cle] == "nucleotide" else "aa"
         self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
         self.maj_etat()
 
@@ -243,6 +251,21 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         alignement = bool(getattr(self, "dernier", None))
         self.actions["export_texte"].setEnabled(alignement)
         self.actions["export_fasta"].setEnabled(alignement)
+        self._maj_barre_etat()
+
+    def _maj_barre_etat(self):
+        parties = []
+        for cle, entree in self.seqs.items():
+            if entree:
+                ident, seq = entree
+                unite = "pb" if self.types[cle] == "nucleotide" else "aa"
+                parties.append(f"{cle} : {ident} ({len(seq)} {unite})")
+            else:
+                parties.append(f"{cle} : —")
+        self.etat_seqs.setText("  ·  ".join(parties))
+        types = {self.types[cle] for cle, e in self.seqs.items() if e}
+        nature = "protéines" if "proteine" in types else "ADN" if types else ""
+        self.etat_mode.setText(f"Mode : {self.mode.currentText()}" + (f" ({nature})" if nature else ""))
 
     def lancer(self, message, fonction, apres, *args):
         if self.tache is not None and self.tache.isRunning():
@@ -286,6 +309,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
             b = complement_inverse(b)
             id_b = f"{id_b} (compl. inverse)"
         self.noms_dot = (id_a, id_b)
+        self.k_dot = self.spin.value()
         self.lancer(f"Dotplot de {id_a} vs {id_b}", dotplot,
                     self._afficher_dotplot, a, b, self.spin.value())
 
@@ -293,6 +317,7 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
         self.canvas.draw()
+        self.etat_resultat.setText("Dernier : dotplot k={} ({} vs {})".format(self.k_dot, *self.noms_dot))
         self.zone.setCurrentIndex(1)
         self.maj_etat()
 
@@ -329,6 +354,9 @@ class Fenetre(CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportM
         for i in range(0, len(la), 60):
             texte += [la[i:i + 60], milieu[i:i + 60], lb[i:i + 60], ""]
         self.sortie.setHtml(colorer_alignement(texte))
+        pourcent = f"{100 * ident / len(la):.0f} %" if la else "—"
+        self.etat_resultat.setText(f"Dernier : alignement {self.mode_calcule}, "
+                                   f"score {score:g}, identité {pourcent}")
         self.zone.setCurrentIndex(1)
         self.maj_etat()
 
