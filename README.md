@@ -22,6 +22,13 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 ## Lancer
     ./lancer.sh        # ou : python main.py
 
+## Ligne de commande (sans interface graphique)
+`bioapp_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
+
+    python bioapp_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
+
+`python bioapp_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
+
 ## Tests
     python -m pytest
 
