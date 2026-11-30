@@ -3,7 +3,7 @@ import time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox,
                                QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
                                QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout)
@@ -11,9 +11,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox,
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
 from gui.dialogues import FenetreOutil, message, unique
+from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
 EVALUES = ["10", "1", "0.01", "1e-5", "1e-10"]
+CLE_SANS_CONFIRMATION = "blast/sans_confirmation"   # « Ne plus demander » avant l'envoi
 AIDE = ("Temps d'attente : souvent 1 à 5 min avec les petites bases (swissprot, refseq_rna, "
         "proposées par défaut), parfois bien plus avec nr ou nt (bases énormes) ou quand les "
         "serveurs du NCBI sont chargés. NCBI n'est interrogé qu'une fois par minute : le "
@@ -180,6 +182,8 @@ class DialogueBlast(FenetreOutil):
             message(self, "BLAST", "Charge d'abord la séquence "
                                     f"{self.cible.currentText()}.")
             return
+        if not self.confirmer_envoi():
+            return
         self.programme_calcule = self.programme.currentText()
         self.table.setRowCount(0)
         self.detail.clear()
@@ -192,6 +196,31 @@ class DialogueBlast(FenetreOutil):
                        (entree[1], self.programme.currentText(), self.base.currentText(),
                         float(self.evalue.currentText()), self.maximum.value()),
                        self._fin, self._echec, arret)
+
+    def confirmer_envoi(self):
+        """Prévient que la séquence part chez NCBI ; « Ne plus demander » est mémorisé."""
+        reglages = parametres()
+        try:
+            if reglages.value(CLE_SANS_CONFIRMATION, False, type=bool):
+                return True
+        except Exception:
+            pass
+        boite = QMessageBox(QMessageBox.Question, "Envoi au NCBI",
+                            "Ta séquence va être envoyée aux serveurs du NCBI.", parent=self)
+        boite.setInformativeText("BLAST s'exécute sur les serveurs publics du NCBI (États-Unis) ; "
+                                 "n'y envoie pas de séquence confidentielle.")
+        case = QCheckBox("Ne plus demander")
+        boite.setCheckBox(case)
+        envoyer = boite.addButton("Envoyer", QMessageBox.AcceptRole)
+        boite.addButton("Annuler", QMessageBox.RejectRole)
+        boite.setDefaultButton(envoyer)
+        boite.setWindowModality(Qt.WindowModal)     # ne bloque que la fenêtre BLAST
+        boite.exec()
+        if boite.clickedButton() is not envoyer:
+            return False
+        if case.isChecked():
+            reglages.setValue(CLE_SANS_CONFIRMATION, True)
+        return True
 
     def annuler(self):
         """Abandonne la tâche suivie : le thread s'arrête à sa prochaine vérification
