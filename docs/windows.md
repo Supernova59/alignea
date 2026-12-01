@@ -7,6 +7,22 @@ Ce mode démarre plus vite que le mode *onefile* et déclenche moins de faux pos
 La construction se fait **sous Windows** (PowerShell) : PyInstaller ne fait pas de
 compilation croisée depuis Linux ou WSL.
 
+## Vérifier le téléchargement
+
+Si tu télécharges l'application déjà construite (page Releases du dépôt), vérifie que le zip
+n'a pas été altéré en comparant son empreinte SHA-256 à celle publiée ici :
+
+```powershell
+Get-FileHash .\Seqora-windows-v0.1.1.zip -Algorithm SHA256
+```
+
+| Fichier | SHA-256 |
+|---|---|
+| `Seqora-windows-v0.1.1.zip` | *à renseigner après la construction* |
+
+Les deux valeurs doivent être identiques (la casse ne compte pas). Sinon, ne lance pas
+l'application et télécharge-la de nouveau depuis la page Releases.
+
 ## 1. Installer Python pour Windows
 
 Python 3.10 à 3.13, version 64 bits. Le plus simple, avec winget :
