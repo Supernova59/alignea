@@ -1,7 +1,7 @@
 """Identité de Seqora : une seule source pour la version (reprise par la fenêtre
 « À propos », seqora.spec pour les propriétés de Seqora.exe, et le bot Discord)."""
 NOM = "Seqora"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 LICENCE = "GPL-3.0-or-later"
 DEPOT = "https://github.com/Supernova59/bioapp"
 
