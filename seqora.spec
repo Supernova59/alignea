@@ -53,6 +53,8 @@ datas += [(str(RACINE / "LICENSE"), "."), (str(RACINE / "THIRD_PARTY_LICENSES.md
 
 hiddenimports = (
     ["matplotlib.backends.backend_qtagg", "Bio.Entrez.Parser", "Bio.Blast.NCBIXML"]
+    # importé dans un try/except par core/blast.py (repli silencieux s'il manque) : forcé ici
+    + ["defusedxml", "defusedxml.ElementTree"]
     + collect_submodules("Bio.Align")
     # modules de l'application importés à l'intérieur de fonctions (chargement paresseux)
     + collect_submodules("core")

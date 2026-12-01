@@ -77,6 +77,15 @@ def verifier(fenetre, rapport):
         return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
     etape("dotplot matplotlib (qtagg)", figure)
 
+    def xml_securise():
+        import defusedxml
+        from defusedxml import ElementTree    # noqa: F401
+        from core import blast
+        if blast._xml_sur is None:
+            raise ImportError("core.blast n'utilise pas defusedxml (repli sans defusedxml)")
+        return f"defusedxml {defusedxml.__version__} utilisé pour le XML BLAST"
+    etape("defusedxml", xml_securise)
+
     def entrez():
         import Bio.Entrez
         dtd = Path(Bio.Entrez.__file__).parent / "DTDs"
