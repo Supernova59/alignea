@@ -14,6 +14,12 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Exports : dotplot PNG/SVG, alignement texte et FASTA aligné
 - Rich Presence Discord (facultative)
 
+## Télécharger (Windows)
+Zip prêt à l'emploi sur la page [Releases](https://github.com/Supernova59/bioapp/releases) :
+le décompresser, puis lancer `Seqora.exe`. L'exécutable n'étant pas signé, Windows SmartScreen
+peut l'arrêter : « Informations complémentaires », puis « Exécuter quand même ». Vérifier
+d'abord l'empreinte SHA-256 du zip ([docs/windows.md](docs/windows.md#vérifier-le-téléchargement)).
+
 ## Installation (Ubuntu / WSL)
     python3 -m venv .venv && source .venv/bin/activate
     pip install -r requirements.txt
