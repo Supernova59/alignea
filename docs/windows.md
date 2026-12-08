@@ -83,9 +83,16 @@ MUSCLE. L'outil et sa version figurent dans le résultat, le FASTA exporté et l
 Clustal Omega et MAFFT sont cherchés dans le `PATH`, puis dans `tools\` à côté de `Alignea.exe`,
 y compris dans un sous-dossier direct :
 
-- **Clustal Omega** : télécharger le binaire Windows sur <http://www.clustal.org/omega/> et
-  placer `clustalo.exe` (avec ses DLL éventuelles) dans `dist\Alignea\tools\`, ou décompresser
-  l'archive dans `tools\` telle quelle (`tools\clustal-omega-1.2.2-win64\clustalo.exe`).
+- **Clustal Omega** (facultatif) : `clustal.org` **n'est plus le site officiel** (domaine transféré
+  en janvier 2026, redirigé vers un site sans rapport) : n'y télécharge rien. À la place :
+  - Alignea lancé sous Linux ou WSL : `sudo apt install clustalo`, ou
+    `conda install -c conda-forge -c bioconda clustalo` (Bioconda n'a pas de version Windows ; un
+    Clustal Omega installé dans WSL n'est pas visible d'`Alignea.exe`) ;
+  - `Alignea.exe` : [binaire officiel 1.2.2 archivé par archive.org](https://web.archive.org/web/20251130102705id_/http://www.clustal.org/omega/clustal-omega-1.2.2-win64.zip),
+    à décompresser tel quel dans `dist\Alignea\tools\`. C'est la copie d'avant le transfert, inchangée
+    entre les captures de 2017 et de 2025, mais l'exécutable n'est pas signé. Vérifie d'abord le
+    SHA-256 du zip avec `Get-FileHash` :
+    `AD347F21B9445686D32F61A9AAE12B280D16FCCD01449FEDFBA8F2586EF8DD4A`.
 - **MAFFT** : décompresser la version Windows (« all-in-one ») de
   <https://mafft.cbrc.jp/alignment/software/windows.html> dans `tools\` : Alignea utilise
   `mafft.bat`.

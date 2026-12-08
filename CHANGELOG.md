@@ -16,6 +16,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 - Tests automatiques sous Python 3.10 et 3.11 ; mise à jour hebdomadaire des actions GitHub (Dependabot).
 - README : lien direct vers la dernière version.
+- docs/windows.md : lien vers clustal.org retiré (le domaine a changé de mains), autres façons d'installer
+  Clustal Omega.
 
 ## [0.1.2] - 2026-12-08
 
