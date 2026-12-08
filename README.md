@@ -16,6 +16,15 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Exports : dotplot PNG/SVG, alignement texte et FASTA aligné
 - Rich Presence Discord (facultative)
 
+## Captures d'écran
+![Fenêtre principale : dotplot et alignement de deux thiorédoxines](docs/screenshots/principale.png)
+
+| Comparaison A/B/C | Hydropathie |
+|---|---|
+| ![Comparaison de trois séquences](docs/screenshots/trio.png) | ![Profil de Kyte-Doolittle](docs/screenshots/hydropathie.png) |
+| **Programmation dynamique** | **Thème sombre** |
+| ![Matrice de programmation dynamique](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
+
 ## Télécharger (Windows)
 Zip prêt à l'emploi sur la page [Releases](https://github.com/Supernova59/bioapp/releases) :
 le décompresser, puis lancer `Alignea.exe` (`Seqora.exe` jusqu'à la v0.1.1, avant le changement de nom). L'exécutable n'étant pas signé, Windows SmartScreen

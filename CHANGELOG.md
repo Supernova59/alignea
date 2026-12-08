@@ -1,0 +1,54 @@
+# Journal des modifications
+
+Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
+versions : [SemVer](https://semver.org/lang/fr/).
+
+## [Unreleased]
+
+### Ajouté
+- Tests de justesse : alignements comparés à Biopython et à un algorithme de Gotoh indépendant.
+- Intégration continue et publication automatique du zip Windows sur tag, avec son SHA-256.
+- Captures d'écran dans le README.
+
+### Modifié
+- L'application s'appelle désormais **Alignea** (auparavant Seqora). Réglages et cache sont
+  repris au premier lancement ; `seqora_cli.py` devient `alignea_cli.py`.
+
+### Corrigé
+- Alignement : un score nul et un alignement vide étaient affichés, sans erreur, quand une
+  protéine contenait un résidu absent de la matrice (sélénocystéine U…), quand aucun résidu
+  n'était apparié en global ou semi-global, ou avec une séquence vide.
+- Comparaison A/B/C : étiquette de l'axe horizontal du dotplot coupée.
+
+## [0.1.1] - 2026-12-01
+
+### Ajouté
+- Licence GPL-3.0-or-later, licences des composants tiers, fenêtre « À propos ».
+- Confirmation avant l'envoi d'une séquence au NCBI (BLAST).
+- Fenêtre d'erreur avec informations de diagnostic, et journal dans le dossier de cache.
+- Documentation : vérifier l'empreinte SHA-256 du téléchargement.
+
+### Sécurité
+- Accessions NCBI validées, fichiers limités à 200 Mo, XML de BLAST lu avec defusedxml
+  (inclus dans l'exécutable).
+
+### Corrigé
+- Windows : identité propre dans la barre des tâches (icône et regroupement).
+
+## [0.1.0] - 2026-11-30
+
+Première version publiée, sous le nom Seqora.
+
+### Ajouté
+- Alignement de deux séquences (global, semi-global, local), dotplot, comparaison A/B/C,
+  significativité par mélange.
+- Motifs Prosite, traduction et ORF (GFF3), hydropathie, E-value, FASTQ et N50, lecture
+  FASTA/GenBank/EMBL, alignement multiple (Clustal Omega, MAFFT), phylogénie (UPGMA, NJ, bootstrap).
+- Recherche et téléchargement NCBI avec cache, BLAST annulable.
+- Interface avec menus, thèmes clair et sombre, outils du cours et scénarios.
+- Ligne de commande, bot Discord, Rich Presence.
+- Application Windows autonome (PyInstaller).
+
+[Unreleased]: https://github.com/Supernova59/bioapp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Supernova59/bioapp/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Supernova59/bioapp/releases/tag/v0.1.0
