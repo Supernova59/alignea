@@ -1,7 +1,7 @@
 """Identité d'Alignea : une seule source pour la version (reprise par la fenêtre
 « À propos », alignea.spec pour les propriétés d'Alignea.exe, et le bot Discord)."""
 NOM = "Alignea"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 LICENCE = "GPL-3.0-or-later"
 DEPOT = "https://github.com/Supernova59/bioapp"
 
