@@ -14,6 +14,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
 - Alignement multiple (Clustal Omega ou MAFFT installé en local)
 - Exports : figures PNG/SVG, tableaux CSV, alignement texte et FASTA aligné, rapport HTML autonome
+- Sessions enregistrables (séquences, paramètres, fenêtres ouvertes)
 - Rich Presence Discord (facultative)
 
 ## Captures d'écran

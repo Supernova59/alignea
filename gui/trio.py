@@ -19,6 +19,7 @@ from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
 MAX_CASES = 25_000_000
+RIEN_EN_C = "C : (rien chargé) — A et B viennent de la fenêtre principale"
 
 
 def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_dot=None):
@@ -51,7 +52,7 @@ class DialogueTrio(FenetreOutil):
         ligne = QHBoxLayout()
         btn_c = QPushButton("Charger C")
         btn_c.clicked.connect(self.charger_c)
-        self.label_c = QLabel("C : (rien chargé) — A et B viennent de la fenêtre principale")
+        self.label_c = QLabel(RIEN_EN_C)
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
         self.chk_auto = QCheckBox("Matrice BLOSUM automatique (80/62/45 selon l'identité) "
@@ -101,8 +102,12 @@ class DialogueTrio(FenetreOutil):
         except Exception as e:
             avertir(self, "Erreur", f"Lecture impossible : {e}")
             return
-        self.seq_c = entrees[0]
-        self.label_c.setText(f"C : {entrees[0][0]} — {len(entrees[0][1])}")
+        self.definir_c(entrees[0])
+
+    def definir_c(self, entree):
+        """Place (identifiant, séquence), ou None pour vider, dans C."""
+        self.seq_c = entree
+        self.label_c.setText(f"C : {entree[0]} — {len(entree[1])}" if entree else RIEN_EN_C)
 
     def _email(self):
         return self.fenetre.email_ncbi(self)

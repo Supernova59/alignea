@@ -22,6 +22,7 @@ from gui.exports import ExportMixin
 from gui.didactique import CoursMixin
 from gui.blast import BlastMixin
 from gui.couleurs import colorer_alignement
+from gui.session import SessionMixin
 from gui.trio import TrioMixin
 from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
@@ -39,7 +40,8 @@ ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.
            "le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie, cours…).")
 
 
-class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin, QMainWindow):
+class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin,
+              SessionMixin, QMainWindow):
     def __init__(self, presence=None):
         super().__init__()
         self.presence = presence
@@ -267,6 +269,10 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
                 "Ctrl+Shift+O")
         ajouter(fichier, "ncbi", "&Télécharger depuis NCBI", self.telecharger_menu)
         fichier.addSeparator()
+        ajouter(fichier, "ouvrir_session", "Ouvrir une &session…", self.ouvrir_session)
+        ajouter(fichier, "enregistrer_session", "&Enregistrer la session…",
+                self.enregistrer_session, QKeySequence.Save)
+        fichier.addSeparator()
         ajouter(fichier, "quitter", "&Quitter", self.close, QKeySequence.Quit)
 
         export = barre.addMenu("&Exporter")
@@ -348,12 +354,21 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         except Exception as e:
             QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
             return
-        self.seqs[cle] = entrees[0]  # première séquence du fichier
-        ident, seq = entrees[0]
-        suite = f" (+{len(entrees) - 1} ignorées)" if len(entrees) > 1 else ""
-        self.types[cle] = type_sequence(seq)
-        unite = "pb" if self.types[cle] == "nucleotide" else "aa"
-        self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
+        # première séquence du fichier
+        self.definir_sequence(cle, entrees[0],
+                              f" (+{len(entrees) - 1} ignorées)" if len(entrees) > 1 else "")
+
+    def definir_sequence(self, cle, entree, suite=""):
+        """Place (identifiant, séquence), ou None pour vider, dans A ou B."""
+        self.seqs[cle] = entree
+        if entree is None:
+            self.types[cle] = None
+            self.labels[cle].setText("(rien chargé)")
+        else:
+            ident, seq = entree
+            self.types[cle] = type_sequence(seq)
+            unite = "pb" if self.types[cle] == "nucleotide" else "aa"
+            self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
         self._stringence_selon_type()
         self.maj_etat()
 

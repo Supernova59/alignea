@@ -11,6 +11,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Captures d'écran dans le README.
 - Exports : rapport HTML autonome, CSV (alignement, comparaison A/B/C, ORF, motifs, hydropathie,
   BLAST), figure d'hydropathie en PNG ou SVG.
+- Sessions : séquences, paramètres et fenêtres ouvertes dans un fichier JSON (menu Fichier).
 
 ### Modifié
 - L'application s'appelle désormais **Alignea** (auparavant Seqora). Réglages et cache sont
