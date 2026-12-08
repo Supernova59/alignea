@@ -225,7 +225,7 @@ class DialogueTrio(FenetreOutil):
         page = QWidget()
         layout = QVBoxLayout(page)
         if matrice is not None:
-            figure = Figure(figsize=(4, 4))
+            figure = Figure(figsize=(4, 4), layout="tight")
             tracer_dotplot(matrice, figure.add_subplot(111), r["a"], r["b"])
             layout.addWidget(FigureCanvasQTAgg(figure), 1)
         else:
