@@ -1,0 +1,56 @@
+name: Signaler un problème
+description: Quelque chose ne marche pas dans Alignea
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce rapport sera **public** : n'y colle ni adresse e-mail, ni mot de passe, ni données sensibles
+        (séquences confidentielles, données de patients…).
+  # id « version » : pré-rempli par le menu Aide de l'application (core/version.py)
+  - type: input
+    id: version
+    attributes:
+      label: Version d'Alignea
+      description: Menu Aide > À propos d'Alignea
+      placeholder: 0.1.2
+    validations:
+      required: true
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: Système
+      options:
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Charger …
+        2. Cliquer sur …
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Résultat obtenu
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal (facultatif)
+      description: |
+        La fin du fichier `alignea.log`, s'il existe : dans `%LOCALAPPDATA%\Alignea\cache` sous Windows, `~/.cache/alignea` sous Linux.
+        Relis-le avant de le coller : retire les e-mails, les données sensibles et ton nom d'utilisateur, visible dans les chemins de fichiers.
+      render: text

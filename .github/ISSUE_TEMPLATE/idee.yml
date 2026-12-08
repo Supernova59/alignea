@@ -1,0 +1,16 @@
+name: Proposer une idée
+description: Une fonction à ajouter ou à améliorer
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Qu'aimerais-tu faire, et qu'est-ce qui te bloque aujourd'hui ?
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+      description: Comment l'imagines-tu dans Alignea ? (facultatif)

@@ -1,15 +1,15 @@
-"""Fenêtre « À propos » (menu Aide)."""
+"""Menu Aide : fenêtre « À propos » et signalement d'un problème."""
 import platform
 from html import escape
 
 from PySide6 import __version__ as version_pyside
-from PySide6.QtCore import Qt, qVersion
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt, QUrl, qVersion
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from core.chemins import icone_application
-from core.version import AVERTISSEMENTS, DEPOT, LICENCE, NOM, VERSION
-from gui.dialogues import FenetreOutil, unique
+from core.version import AVERTISSEMENTS, DEPOT, LICENCE, NOM, VERSION, url_signalement
+from gui.dialogues import FenetreOutil, message, unique
 
 
 def versions_composants():
@@ -56,3 +56,11 @@ class FenetreAPropos(FenetreOutil):
 class AProposMixin:
     def ouvrir_apropos(self):
         return unique(self, "_apropos", FenetreAPropos)
+
+    def signaler_probleme(self):
+        """Ouvre le formulaire dans le navigateur ; rien n'est envoyé par l'application."""
+        url = url_signalement()
+        if not QDesktopServices.openUrl(QUrl(url)):
+            boite = message(self, "Signaler un problème",
+                            f"Impossible d'ouvrir le navigateur. Adresse à copier :\n\n{url}")
+            boite.setTextInteractionFlags(Qt.TextSelectableByMouse)

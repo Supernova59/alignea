@@ -5,6 +5,10 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+- Menu Aide > « Signaler un problème… » : ouvre le formulaire GitHub, version pré-remplie (rien n'est
+  envoyé automatiquement). Formulaires de bug et d'idée sur le dépôt.
+
 ### Modifié
 - Tests automatiques sous Python 3.10 et 3.11 ; mise à jour hebdomadaire des actions GitHub (Dependabot).
 - README : lien direct vers la dernière version.

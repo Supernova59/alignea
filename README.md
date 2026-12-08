@@ -75,5 +75,9 @@ une réponse de plus de 2 000 caractères est tronquée et envoyée en entier en
 Le dossier `exemples/` contient des FASTA pour tester : alignement manuel du cours (`m1`, `m2`),
 thioredoxines (`trx_hp`, `trx_sa`, `trx2`), ORF (`orf`), région hydrophobe (`tm`), trio (`t1`, `t2`, `t3`).
 
+## Donner son avis
+Un bug, une idée ? [Ouvre une issue](https://github.com/Supernova59/alignea/issues/new/choose), ou passe
+dans l'application par Aide > Signaler un problème. Les issues sont publiques : ni e-mail ni données sensibles.
+
 ## Licence
 Licence : GPL-3.0-or-later (voir [LICENSE](LICENSE)).
