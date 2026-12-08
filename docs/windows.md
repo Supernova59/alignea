@@ -18,7 +18,7 @@ Get-FileHash .\Seqora-windows-v0.1.1.zip -Algorithm SHA256
 
 | Fichier | SHA-256 |
 |---|---|
-| `Seqora-windows-v0.1.1.zip` | *à renseigner après la construction* |
+| `Seqora-windows-v0.1.1.zip` | `83F1BB06E62444FEFDDAE12AFBC28E26AF894B6C6E8B06808A2DE2B516138FAA` |
 
 Les deux valeurs doivent être identiques (la casse ne compte pas). Sinon, ne lance pas
 l'application et télécharge-la de nouveau depuis la page Releases.
