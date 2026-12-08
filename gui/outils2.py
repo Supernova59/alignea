@@ -13,7 +13,7 @@ from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophob
 from core.export import orfs_vers_gff3
 from core.fasta import lire_fasta
 from core.rapport import table_hydropathie, table_orfs
-from core.msa import aligner_multiple, conservation, trouver_programme, vers_fasta
+from core.msa import aligner_et_decrire, texte_alignement, trouver_programme, vers_fasta
 from gui.dialogues import avertir, message
 from gui.exports import exporter_csv, exporter_figure
 from gui.travailleur import Travailleur
@@ -192,7 +192,7 @@ class PageMSA(QWidget):
         super().__init__()
         self.dialogue = dialogue
         self.entrees = []
-        self.resultat = None
+        self.resultat = None        # (alignement, outil)
         self.tache = None
         layout = QVBoxLayout(self)
         ligne = QHBoxLayout()
@@ -256,7 +256,7 @@ class PageMSA(QWidget):
             return
         self.btn_aligner.setEnabled(False)
         self.sortie.setPlainText("Calcul en cours…")
-        self.tache = Travailleur(aligner_multiple, seqs)
+        self.tache = Travailleur(aligner_et_decrire, seqs)
         self.tache.termine.connect(self._fin)
         self.tache.echec.connect(self._echec)
         self.tache.start()
@@ -266,21 +266,12 @@ class PageMSA(QWidget):
         self.btn_aligner.setEnabled(True)
         self.sortie.setPlainText(f"Erreur : {message}")
 
-    def _fin(self, alignement):
+    def _fin(self, resultat):
         self.tache.wait()
         self.btn_aligner.setEnabled(True)
-        self.resultat = alignement
-        cons = conservation(alignement)
-        largeur_nom = min(max(len(i) for i, _ in alignement), 20)
-        n = len(cons)
-        lignes = [f"{len(alignement)} séquences, {n} colonnes, "
-                  f"{cons.count('*')} colonnes conservées", ""]
-        for debut in range(0, n, 60):
-            for ident, seq in alignement:
-                lignes.append(f"{ident[:largeur_nom]:<{largeur_nom}}  {seq[debut:debut + 60]}")
-            lignes.append(f"{'':<{largeur_nom}}  {cons[debut:debut + 60]}")
-            lignes.append("")
-        self.sortie.setPlainText("\n".join(lignes))
+        self.resultat = resultat
+        self.sortie.setPlainText(texte_alignement(*self.resultat))
+        self.dialogue.fenetre.maj_etat()
 
     def exporter(self):
         if not self.resultat:
@@ -293,7 +284,8 @@ class PageMSA(QWidget):
         if "." not in Path(chemin).name:
             chemin += ".fasta"
         with open(chemin, "w", encoding="utf-8") as f:
-            f.write(vers_fasta(self.resultat))
+            alignement, outil = self.resultat
+            f.write(vers_fasta(alignement, outil=outil))
         self.dialogue.fenetre.statusBar().showMessage(f"Alignement exporté : {chemin}", 5000)
 
     def attendre(self):

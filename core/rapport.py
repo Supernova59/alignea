@@ -8,6 +8,7 @@ from itertools import groupby
 
 from core.comparaison import pourcentage_identite
 from core.export import milieu_alignement
+from core.msa import texte_alignement
 from core.version import DEPOT, NOM, VERSION
 
 
@@ -103,12 +104,13 @@ def _tableau(paires):
                                for k, v in paires) + "</table>"
 
 
-def rapport_html(sequences, alignement=None, figures=(), date=None):
+def rapport_html(sequences, alignement=None, figures=(), date=None, multiple=None):
     """Page HTML autonome (aucune ressource externe).
     sequences : [(nom, identifiant, séquence, unité)] ; date : datetime.
     alignement : dict id_a, seq_a, id_b, seq_b, mode, bareme, score, ligne_a, ligne_b,
     pos_a, pos_b (positions de core.alignement.aligner_complet), ou None.
-    figures : [(titre, légende, octets PNG)]."""
+    figures : [(titre, légende, octets PNG)].
+    multiple : (alignement multiple, outil) de core.msa.aligner_et_decrire, ou None."""
     morceaux = [f"<h1>Rapport d'analyse {NOM}</h1>",
                 _tableau([("Application", f"{NOM} {VERSION}")]
                          + ([("Date", date.strftime("%Y-%m-%d %H:%M"))] if date else [])),
@@ -128,6 +130,10 @@ def rapport_html(sequences, alignement=None, figures=(), date=None):
         morceaux += ["<h2>Alignement</h2>",
                      f"<p>{escape(r['id_a'])} contre {escape(r['id_b'])}</p>", _tableau(paires),
                      _alignement_html(la, lb) if la else "<p>Aucune région alignée.</p>"]
+    if multiple:
+        lignes, outil = multiple
+        morceaux += ["<h2>Alignement multiple</h2>", _tableau([("Outil", outil)]),
+                     f"<pre>{escape(texte_alignement(lignes, outil))}</pre>"]
     for titre, legende, png in figures:
         donnees = base64.b64encode(png).decode("ascii")
         morceaux.append(f"<h2>{escape(titre)}</h2><figure>"

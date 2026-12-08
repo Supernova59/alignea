@@ -444,7 +444,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.actions["export_texte"].setEnabled(alignement)
         self.actions["export_fasta"].setEnabled(alignement)
         self.actions["export_csv"].setEnabled(bool(self.analyse))
-        self.actions["export_rapport"].setEnabled(bool(self.analyse or self.contexte_dot))
+        self.actions["export_rapport"].setEnabled(
+            bool(self.analyse or self.contexte_dot or self._resultat_multiple()))
         self._maj_barre_etat()
 
     def _maj_barre_etat(self):

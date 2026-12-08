@@ -6,6 +6,7 @@ scripts/
 .env
 # construction Windows (PyInstaller) ; alignea.spec est suivi
 build/
+tools/
 dist/
 .venv-win/
 *.spec

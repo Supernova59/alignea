@@ -28,10 +28,11 @@ def verifier(fenetre, rapport):
     renvoie True si tout a réussi."""
     from PySide6.QtGui import QGuiApplication
     from core.alignement import aligner_complet
-    from core.chemins import dossier_application, dossier_cache, icone_application
+    from core.chemins import (dossier_application, dossier_cache, dossiers_outils,
+                              icone_application)
     from core.dotplot import dotplot, tracer_dotplot
     from core.genbank import lire_sequences
-    from core.msa import trouver_programme
+    from core.msa import aligner_multiple, decrire_programme, trouver_programme
 
     lignes = [f"Alignea - auto-vérification ({platform.platform()}, Python {sys.version.split()[0]})"]
     ok = True
@@ -66,6 +67,17 @@ def verifier(fenetre, rapport):
         score, la, _, _, _ = aligner_complet(a, b, "global", 1, -1, -10, -1, "BLOSUM62")
         return f"score {score} (BLOSUM62 lue dans les données de Biopython)"
     etape("alignement", alignement)
+
+    def muscle():
+        programme = next((d / "muscle.exe" for d in dossiers_outils()
+                          if (d / "muscle.exe").is_file()), None)
+        if programme is None:
+            if sys.platform == "win32" and getattr(sys, "frozen", False):
+                raise FileNotFoundError("muscle.exe absent de tools/")
+            return "absent (livré avec l'application Windows)"
+        n = len(aligner_multiple(sequences[:2], str(programme))[0][1])
+        return f"{decrire_programme(str(programme))}, {n} colonnes"
+    etape("MUSCLE inclus", muscle)
 
     def processus():
         import os

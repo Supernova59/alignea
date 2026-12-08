@@ -92,3 +92,11 @@ def test_rapport_sans_alignement():
     html = rapport_html([("A", "a", "ACGT", "pb")])
     assert "<h2>Alignement</h2>" not in html
     assert "Aucune région alignée" in rapport_html([], _analyse("AAAA", "TTTT"))
+
+
+def test_rapport_alignement_multiple():
+    html = rapport_html([], multiple=([("<a>", "AC-T"), ("b", "ACGT")], "MUSCLE 5.3"))
+    p = _Balises()
+    p.feed(html)
+    assert p.ouvertes == [] and "<a>" not in html
+    assert "<th>Outil</th><td>MUSCLE 5.3</td>" in html and "b    ACGT" in html

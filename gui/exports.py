@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog
 
+from core.alignement import type_sequence
 from core.export import fasta_aligne
 from core.rapport import rapport_html, table_alignement, vers_csv
 from gui.dialogues import avertir, message
@@ -51,7 +52,16 @@ def figure_png(figure):
     return tampon.getvalue()
 
 
+def _unite(seq):
+    return "pb" if type_sequence(seq) == "nucleotide" else "aa"
+
+
 class ExportMixin:
+    def _resultat_multiple(self):
+        """(alignement, outil) de l'onglet Alignement multiple, ou None."""
+        page = getattr(getattr(self, "_outils", None), "_page_msa", None)
+        return page.resultat if page is not None else None
+
     def exporter_dotplot(self):
         if not self.figure.axes:
             message(self, "Export", "Aucun dotplot à exporter.")
@@ -84,15 +94,21 @@ class ExportMixin:
             exporter_csv(self, table_alignement(self.analyse), self.statusBar())
 
     def construire_rapport(self):
-        """Rapport HTML du dernier alignement (sinon du dernier dotplot). Les figures ne sont
-        jointes que si elles portent sur les mêmes séquences : une figure restée d'une
-        analyse précédente serait trompeuse."""
+        """Rapport HTML du dernier alignement (sinon du dernier dotplot). Les figures et
+        l'alignement multiple ne sont joints que s'ils portent sur les mêmes séquences : un résultat resté
+        d'une analyse précédente serait trompeur."""
         source = self.analyse or self.contexte_dot
+        multiple = self._resultat_multiple()
+        if source is None:          # alignement multiple seul
+            lignes = [(ident, seq.replace("-", "")) for ident, seq in multiple[0]]
+            return rapport_html([(str(i), ident, seq, _unite(seq))
+                                 for i, (ident, seq) in enumerate(lignes, 1)],
+                                date=datetime.datetime.now(), multiple=multiple)
         a, b = source["seq_a"], source["seq_b"]
-
-        def unite(seq):
-            from core.alignement import type_sequence
-            return "pb" if type_sequence(seq) == "nucleotide" else "aa"
+        if multiple:
+            alignees = {seq.replace("-", "").upper() for _, seq in multiple[0]}
+            if not {a.upper(), b.upper()} <= alignees:
+                multiple = None
         figures = []
         dot = self.contexte_dot
         if self.figure.axes and dot and (dot["seq_a"], dot["seq_b"]) == (a, b):
@@ -102,11 +118,11 @@ class ExportMixin:
         if hydro and hydro["seq"].upper() in (a.upper(), b.upper()):
             figures.append(("Hydropathie (Kyte-Doolittle)", hydro["legende"],
                             figure_png(hydro["figure"])))
-        return rapport_html([("A", source["id_a"], a, unite(a)), ("B", source["id_b"], b, unite(b))],
-                            self.analyse, figures, datetime.datetime.now())
+        return rapport_html([("A", source["id_a"], a, _unite(a)), ("B", source["id_b"], b, _unite(b))],
+                            self.analyse, figures, datetime.datetime.now(), multiple)
 
     def exporter_rapport(self):
-        if not (self.analyse or self.contexte_dot):
+        if not (self.analyse or self.contexte_dot or self._resultat_multiple()):
             message(self, "Export", "Lance d'abord un alignement ou un dotplot.")
             return
         chemin = choisir_sortie(self, "Exporter le rapport", "HTML (*.html)", ".html")

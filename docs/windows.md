@@ -52,7 +52,8 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 ```
 
 Le script crée `.venv-win\`, installe `requirements.txt` et PyInstaller (environ 500 Mo à
-télécharger la première fois, à cause de PySide6), construit, puis lance
+télécharger la première fois, à cause de PySide6), construit, télécharge MUSCLE (SHA-256
+vérifié), puis lance
 `Alignea.exe --auto-verification` et affiche le rapport, qui doit se terminer par
 `RESULTAT OK`. Options :
 
@@ -67,17 +68,20 @@ dist\Alignea\
 ├── Alignea.exe
 ├── _internal\     (Python, Qt, numpy, matplotlib, Biopython…)
 ├── exemples\      (FASTA de test)
-└── tools\         (outils externes facultatifs, voir ci-dessous)
+└── tools\         (MUSCLE inclus, autres outils facultatifs : voir ci-dessous)
 ```
 
 Pour distribuer l'application, zipper **tout** le dossier `dist\Alignea` : l'exe seul ne
 fonctionne pas.
 
-## 3. Alignement multiple : Clustal Omega ou MAFFT
+## 3. Alignement multiple
 
-Facultatif (onglet « Alignement multiple » et phylogénie sur séquences non alignées).
-Alignea cherche d'abord dans le `PATH`, puis dans `tools\` à côté de `Alignea.exe`, y compris
-dans un sous-dossier direct :
+**MUSCLE 5.3 est inclus par défaut** (`tools\muscle\`) : il n'y a rien à installer. Si Clustal
+Omega ou MAFFT est installé, Alignea l'utilise à sa place, dans cet ordre : Clustal Omega, MAFFT,
+MUSCLE. L'outil et sa version figurent dans le résultat, le FASTA exporté et le rapport HTML.
+
+Clustal Omega et MAFFT sont cherchés dans le `PATH`, puis dans `tools\` à côté de `Alignea.exe`,
+y compris dans un sous-dossier direct :
 
 - **Clustal Omega** : télécharger le binaire Windows sur <http://www.clustal.org/omega/> et
   placer `clustalo.exe` (avec ses DLL éventuelles) dans `dist\Alignea\tools\`, ou décompresser
@@ -85,8 +89,6 @@ dans un sous-dossier direct :
 - **MAFFT** : décompresser la version Windows (« all-in-one ») de
   <https://mafft.cbrc.jp/alignment/software/windows.html> dans `tools\` : Alignea utilise
   `mafft.bat`.
-
-Si rien n'est trouvé, l'onglet affiche où déposer l'outil.
 
 ## 4. Ce qui diffère de Linux
 

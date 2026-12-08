@@ -6,7 +6,8 @@
   1. crée un environnement virtuel Windows (.venv-win) s'il n'existe pas ;
   2. y installe requirements.txt et PyInstaller ;
   3. lance PyInstaller avec alignea.spec ;
-  4. lance Alignea.exe --auto-verification et affiche le rapport (sauf -SansVerification).
+  4. ajoute MUSCLE (alignement multiple) dans dist\Alignea\tools\muscle, SHA-256 vérifié ;
+  5. lance Alignea.exe --auto-verification et affiche le rapport (sauf -SansVerification).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
@@ -21,6 +22,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 $VersionPyInstaller = "6.21.0"
+# MUSCLE 5.3, publication officielle : toute différence fait échouer la construction.
+# En changeant de version, changer aussi le commit des sources dans .github/workflows/release.yml.
+$Muscle = @(
+    @{ Nom = "muscle.exe"
+       Url = "https://github.com/rcedgar/muscle/releases/download/v5.3/muscle-win64.v5.3.exe"
+       Sha256 = "A86637DB99DEB3EFA1CB6762C4E3160CA33644608270EB167E4214F1F9409711" },
+    @{ Nom = "LICENSE"
+       Url = "https://raw.githubusercontent.com/rcedgar/muscle/2cf9d33078c9a85697e38a6f3ad827e6862420df/LICENSE"
+       Sha256 = "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986" }
+)
 Set-Location -Path $PSScriptRoot
 
 function Etape($texte) { Write-Host "`n=== $texte" -ForegroundColor Cyan }
@@ -71,6 +82,30 @@ Verifier-Code "PyInstaller"
 
 $exe = Join-Path $PSScriptRoot "dist\Alignea\Alignea.exe"
 if (-not (Test-Path $exe)) { throw "Alignea.exe introuvable après la construction : $exe" }
+
+Etape "MUSCLE (alignement multiple)"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = "SilentlyContinue"    # barre de progression très lente sous PowerShell 5
+$dossierMuscle = Join-Path $PSScriptRoot "dist\Alignea\tools\muscle"
+New-Item -ItemType Directory -Force $dossierMuscle | Out-Null
+foreach ($f in $Muscle) {
+    $cible = Join-Path $dossierMuscle $f.Nom
+    Invoke-WebRequest -UseBasicParsing -Uri $f.Url -OutFile $cible
+    $hash = (Get-FileHash $cible -Algorithm SHA256).Hash
+    if ($hash -ne $f.Sha256) {
+        Remove-Item $cible
+        throw "SHA-256 inattendu pour $($f.Url) : $hash au lieu de $($f.Sha256)"
+    }
+    Write-Host "$($f.Nom) : SHA-256 conforme"
+}
+# muscle.exe a besoin du moteur OpenMP de Visual C++, absent d'un Windows neuf
+$vcomp = Join-Path $env:SystemRoot "System32\vcomp140.dll"
+if (-not (Test-Path $vcomp)) { throw "vcomp140.dll introuvable : installe le Visual C++ Redistributable x64 (https://aka.ms/vs/17/release/vc_redist.x64.exe)" }
+$signature = Get-AuthenticodeSignature $vcomp
+if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
+    throw "vcomp140.dll : signature Microsoft absente ou invalide ($($signature.Status))"
+}
+Copy-Item $vcomp $dossierMuscle
 
 if (-not $SansVerification) {
     Etape "Auto-vérification d'Alignea.exe"

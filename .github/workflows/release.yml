@@ -42,6 +42,19 @@ jobs:
           [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash  $zip`n")
           Write-Host "$hash  $zip"
 
+      # la GPL demande de fournir les sources du MUSCLE distribué (binaire : build_windows.ps1)
+      - name: Sources de MUSCLE
+        env:
+          COMMIT: 2cf9d33078c9a85697e38a6f3ad827e6862420df      # tag v5.3
+        run: |
+          git clone --quiet --depth 1 --branch v5.3 https://github.com/rcedgar/muscle muscle-src
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $commit = git -C muscle-src rev-parse HEAD
+          if ($commit -ne $env:COMMIT) { throw "sources de MUSCLE inattendues : $commit" }
+          # tout sauf les jeux d'essai (30 Mo)
+          git -C muscle-src archive --prefix=muscle-5.3/ -o "$PWD/muscle-5.3-sources.zip" HEAD -- . ':!test_data'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - name: Publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,4 +63,4 @@ jobs:
           $options = @()
           # préversion : a, b ou rc après le v (v0.2.0a1, v0.2.0-beta, v0.1.2-rc1)
           if ($env:TAG.Substring(1) -match 'a|b|rc') { $options += '--prerelease' }
-          gh release create $env:TAG $zip "$zip.sha256" --verify-tag --title "Alignea $env:TAG" --notes-file notes.md @options
+          gh release create $env:TAG $zip "$zip.sha256" muscle-5.3-sources.zip --verify-tag --title "Alignea $env:TAG" --notes-file notes.md @options

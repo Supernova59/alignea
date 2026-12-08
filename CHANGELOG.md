@@ -8,6 +8,10 @@ versions : [SemVer](https://semver.org/lang/fr/).
 ### Ajouté
 - Menu Aide > « Signaler un problème… » : ouvre le formulaire GitHub, version pré-remplie (rien n'est
   envoyé automatiquement). Formulaires de bug et d'idée sur le dépôt.
+- Alignement multiple sans installation sous Windows : MUSCLE 5.3 est inclus dans le zip. Clustal Omega
+  et MAFFT restent prioritaires s'ils sont installés.
+- L'outil d'alignement multiple et sa version sont indiqués dans le résultat, le FASTA exporté et le
+  rapport HTML, qui contient désormais l'alignement multiple.
 
 ### Modifié
 - Tests automatiques sous Python 3.10 et 3.11 ; mise à jour hebdomadaire des actions GitHub (Dependabot).

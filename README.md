@@ -12,7 +12,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Significativité par mélange (type PRSS)
 - Motifs Prosite (recherche sur les deux brins)
 - Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
-- Alignement multiple (Clustal Omega ou MAFFT installé en local)
+- Alignement multiple (MUSCLE inclus sous Windows ; Clustal Omega ou MAFFT si installés)
 - Exports : figures PNG/SVG, tableaux CSV, alignement texte et FASTA aligné, rapport HTML autonome
 - Sessions enregistrables (séquences, paramètres, fenêtres ouvertes)
 - Rich Presence Discord (facultative)

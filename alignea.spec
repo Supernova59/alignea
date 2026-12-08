@@ -6,7 +6,7 @@ Résultat : dist/Alignea/Alignea.exe, avec à côté :
   _internal/   Python, Qt, numpy, matplotlib, Biopython…
   exemples/    FASTA de test (ouvrables depuis Fichier > Charger)
   LICENSE, THIRD_PARTY_LICENSES.md
-  tools/       où déposer clustalo.exe ou MAFFT (alignement multiple, facultatif)
+  tools/       muscle/ (ajouté par build_windows.ps1) ; où déposer clustalo.exe ou MAFFT
 Le bot Discord (bot/, discord.py) n'est pas inclus.
 """
 import shutil
@@ -114,7 +114,8 @@ for licence in ("LICENSE", "THIRD_PARTY_LICENSES.md"):
     shutil.copy2(RACINE / licence, DOSSIER / licence)
 (DOSSIER / "tools").mkdir(exist_ok=True)
 (DOSSIER / "tools" / "LISEZ-MOI.txt").write_text(
-    "Alignement multiple (facultatif) : déposez ici clustalo.exe (Clustal Omega)\n"
-    "ou le dossier de MAFFT pour Windows (contenant mafft.bat). Un sous-dossier issu\n"
+    "Alignement multiple : MUSCLE est inclus (dossier muscle). Pour utiliser un autre\n"
+    "programme à sa place, déposez ici clustalo.exe (Clustal Omega) ou le dossier\n"
+    "de MAFFT pour Windows (contenant mafft.bat). Un sous-dossier issu\n"
     "d'une archive décompressée convient aussi. Voir docs/windows.md.\n",
     encoding="utf-8")
