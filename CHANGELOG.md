@@ -5,6 +5,10 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Modifié
+- Tests automatiques sous Python 3.10 et 3.11 ; mise à jour hebdomadaire des actions GitHub (Dependabot).
+- README : lien direct vers la dernière version.
+
 ## [0.1.2] - 2026-12-08
 
 ### Ajouté
