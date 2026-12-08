@@ -9,6 +9,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Tests de justesse : alignements comparés à Biopython et à un algorithme de Gotoh indépendant.
 - Intégration continue et publication automatique du zip Windows sur tag, avec son SHA-256.
 - Captures d'écran dans le README.
+- Exports : rapport HTML autonome, CSV (alignement, comparaison A/B/C, ORF, motifs, hydropathie,
+  BLAST), figure d'hydropathie en PNG ou SVG.
 
 ### Modifié
 - L'application s'appelle désormais **Alignea** (auparavant Seqora). Réglages et cache sont

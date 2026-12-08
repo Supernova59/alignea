@@ -5,8 +5,10 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
 
 from core.comparaison import choisir_bareme
 from core.motifs import chercher_motif
+from core.rapport import table_motifs
 from core.significativite import significativite
 from gui.dialogues import FenetreOutil, avertir, message, unique
+from gui.exports import exporter_csv
 from gui.travailleur import Travailleur
 
 
@@ -58,7 +60,11 @@ class DialogueOutils(FenetreOutil):
         bouton = QPushButton("Chercher")
         bouton.clicked.connect(self.chercher)
         self.motif.returnPressed.connect(self.chercher)
-        for w in (self.motif, self.cible_motif, self.deux_brins, bouton):
+        self.btn_csv_motifs = QPushButton("CSV…")
+        self.btn_csv_motifs.setEnabled(False)
+        self.btn_csv_motifs.clicked.connect(lambda: exporter_csv(
+            self, table_motifs(*self.dernier_motif), self.fenetre.statusBar()))
+        for w in (self.motif, self.cible_motif, self.deux_brins, bouton, self.btn_csv_motifs):
             ligne.addWidget(w)
         layout.addLayout(ligne)
         self.res_motifs = _zone_texte()
@@ -76,6 +82,8 @@ class DialogueOutils(FenetreOutil):
         except ValueError as e:
             avertir(self, "Motif", str(e))
             return
+        self.dernier_motif = (ident, self.motif.text().strip(), trouves)
+        self.btn_csv_motifs.setEnabled(bool(trouves))
         lignes = [f"{ident} : {len(trouves)} occurrence(s)", ""]
         lignes += [f"{t['brin']}  {t['debut']}–{t['fin']}  {t['sequence']}" for t in trouves]
         self.res_motifs.setPlainText("\n".join(lignes))

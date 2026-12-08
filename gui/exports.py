@@ -1,45 +1,115 @@
+import datetime
+import io
 from pathlib import Path
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+from PySide6.QtWidgets import QFileDialog
+
 from core.export import fasta_aligne
+from core.rapport import rapport_html, table_alignement, vers_csv
+from gui.dialogues import avertir, message
+
+
+def choisir_sortie(parent, titre, filtre, extension):
+    """Chemin choisi (extension ajoutée si elle manque), ou None."""
+    chemin, _ = QFileDialog.getSaveFileName(parent, titre, "", filtre)
+    if not chemin:
+        return None
+    if "." not in Path(chemin).name:
+        chemin += extension
+    return chemin
+
+
+def ecrire(parent, fonction):
+    """Exécute l'écriture ; message et False si elle est impossible (droits, format inconnu…)."""
+    try:
+        fonction()
+        return True
+    except (OSError, ValueError) as e:
+        avertir(parent, "Export", f"Écriture impossible : {e}")
+        return False
+
+
+def exporter_csv(parent, table, barre=None):
+    """Demande un fichier et y écrit `table` = (en-têtes, lignes)."""
+    chemin = choisir_sortie(parent, "Exporter en CSV", "CSV (*.csv)", ".csv")
+    if chemin and ecrire(parent, lambda: Path(chemin).write_text(
+            vers_csv(*table), encoding="utf-8", newline="")) and barre is not None:
+        barre.showMessage(f"CSV exporté : {chemin}", 5000)
+
+
+def exporter_figure(parent, figure, titre, barre=None):
+    chemin = choisir_sortie(parent, titre, "PNG (*.png);;SVG (*.svg)", ".png")
+    if chemin and ecrire(parent, lambda: figure.savefig(
+            chemin, dpi=200, bbox_inches="tight")) and barre is not None:
+        barre.showMessage(f"Figure exportée : {chemin}", 5000)
+
+
+def figure_png(figure):
+    """Octets PNG d'une figure matplotlib."""
+    tampon = io.BytesIO()
+    figure.savefig(tampon, format="png", dpi=150, bbox_inches="tight")
+    return tampon.getvalue()
 
 
 class ExportMixin:
-    def _chemin_sortie(self, titre, filtre, extension):
-        chemin, _ = QFileDialog.getSaveFileName(self, titre, "", filtre)
-        if not chemin:
-            return None
-        if "." not in Path(chemin).name:
-            chemin += extension
-        return chemin
-
     def exporter_dotplot(self):
         if not self.figure.axes:
-            QMessageBox.information(self, "Export", "Aucun dotplot à exporter.")
+            message(self, "Export", "Aucun dotplot à exporter.")
             return
-        chemin = self._chemin_sortie("Exporter le dotplot",
-                                     "PNG (*.png);;SVG (*.svg)", ".png")
-        if chemin:
-            self.figure.savefig(chemin, dpi=200, bbox_inches="tight")
-            self.statusBar().showMessage(f"Dotplot exporté : {chemin}", 5000)
+        exporter_figure(self, self.figure, "Exporter le dotplot", self.statusBar())
+
+    def _exporter_texte(self, titre, filtre, extension, texte):
+        chemin = choisir_sortie(self, titre, filtre, extension)
+        if chemin and ecrire(self, lambda: Path(chemin).write_text(texte, encoding="utf-8")):
+            self.statusBar().showMessage(f"Exporté : {chemin}", 5000)
 
     def exporter_texte(self):
         texte = self.sortie.toPlainText()
         if not texte:
-            QMessageBox.information(self, "Export", "Aucun alignement à exporter.")
+            message(self, "Export", "Aucun alignement à exporter.")
             return
-        chemin = self._chemin_sortie("Exporter l'alignement", "Texte (*.txt)", ".txt")
-        if chemin:
-            Path(chemin).write_text(texte + "\n", encoding="utf-8")
-            self.statusBar().showMessage(f"Alignement exporté : {chemin}", 5000)
+        self._exporter_texte("Exporter l'alignement", "Texte (*.txt)", ".txt", texte + "\n")
 
     def exporter_fasta(self):
         dernier = getattr(self, "dernier", None)
         if not dernier or not dernier[1]:
-            QMessageBox.information(self, "Export", "Aucun alignement à exporter.")
+            message(self, "Export", "Aucun alignement à exporter.")
             return
         (id_a, id_b), la, lb = dernier
-        chemin = self._chemin_sortie("Exporter en FASTA aligné",
-                                     "FASTA (*.fasta *.fa)", ".fasta")
-        if chemin:
-            Path(chemin).write_text(fasta_aligne(id_a, la, id_b, lb), encoding="utf-8")
-            self.statusBar().showMessage(f"FASTA exporté : {chemin}", 5000)
+        self._exporter_texte("Exporter en FASTA aligné", "FASTA (*.fasta *.fa)", ".fasta",
+                             fasta_aligne(id_a, la, id_b, lb))
+
+    def exporter_alignement_csv(self):
+        if self.analyse:
+            exporter_csv(self, table_alignement(self.analyse), self.statusBar())
+
+    def construire_rapport(self):
+        """Rapport HTML du dernier alignement (sinon du dernier dotplot). Les figures ne sont
+        jointes que si elles portent sur les mêmes séquences : une figure restée d'une
+        analyse précédente serait trompeuse."""
+        source = self.analyse or self.contexte_dot
+        a, b = source["seq_a"], source["seq_b"]
+
+        def unite(seq):
+            from core.alignement import type_sequence
+            return "pb" if type_sequence(seq) == "nucleotide" else "aa"
+        figures = []
+        dot = self.contexte_dot
+        if self.figure.axes and dot and (dot["seq_a"], dot["seq_b"]) == (a, b):
+            figures.append(("Dotplot", dot["legende"], figure_png(self.figure)))
+        outils = getattr(self, "_outils", None)
+        hydro = getattr(outils, "hydropathie", None)
+        if hydro and hydro["seq"].upper() in (a.upper(), b.upper()):
+            figures.append(("Hydropathie (Kyte-Doolittle)", hydro["legende"],
+                            figure_png(hydro["figure"])))
+        return rapport_html([("A", source["id_a"], a, unite(a)), ("B", source["id_b"], b, unite(b))],
+                            self.analyse, figures, datetime.datetime.now())
+
+    def exporter_rapport(self):
+        if not (self.analyse or self.contexte_dot):
+            message(self, "Export", "Lance d'abord un alignement ou un dotplot.")
+            return
+        chemin = choisir_sortie(self, "Exporter le rapport", "HTML (*.html)", ".html")
+        if chemin and ecrire(self, lambda: Path(chemin).write_text(
+                self.construire_rapport(), encoding="utf-8")):
+            self.statusBar().showMessage(f"Rapport exporté : {chemin}", 5000)

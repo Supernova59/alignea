@@ -12,8 +12,10 @@ from core.alignement import type_sequence
 from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophobes, traduire
 from core.export import orfs_vers_gff3
 from core.fasta import lire_fasta
+from core.rapport import table_hydropathie, table_orfs
 from core.msa import aligner_multiple, conservation, trouver_programme, vers_fasta
 from gui.dialogues import avertir, message
+from gui.exports import exporter_csv, exporter_figure
 from gui.travailleur import Travailleur
 
 
@@ -42,8 +44,10 @@ def page_orf(dialogue):
     btn_tr = QPushButton("Traduire le cadre")
     btn_gff = QPushButton("Exporter GFF3…")
     btn_gff.setEnabled(False)
+    btn_csv = QPushButton("CSV…")
+    btn_csv.setEnabled(False)
     for w in (QLabel("Séquence :"), cible, QLabel("ORF ≥"), longueur, QLabel("aa"), deux,
-              btn_orf, cadre, btn_tr, btn_gff):
+              btn_orf, cadre, btn_tr, btn_gff, btn_csv):
         ligne.addWidget(w)
     layout.addLayout(ligne)
     sortie = _zone_texte()
@@ -61,6 +65,7 @@ def page_orf(dialogue):
         orfs = chercher_orfs(seq, longueur.value(), deux_brins=deux.isChecked())
         dernier.update(ident=ident, orfs=orfs)
         btn_gff.setEnabled(bool(orfs))
+        btn_csv.setEnabled(bool(orfs))
         lignes = [f"{ident} : {len(orfs)} ORF complet(s) (ATG → stop)", ""]
         for o in orfs:
             prot = o["proteine"] if len(o["proteine"]) <= 60 else o["proteine"][:57] + "..."
@@ -103,6 +108,8 @@ def page_orf(dialogue):
     btn_orf.clicked.connect(chercher)
     btn_tr.clicked.connect(traduire_cadre)
     btn_gff.clicked.connect(exporter_gff3)
+    btn_csv.clicked.connect(lambda: exporter_csv(
+        dialogue, table_orfs(dernier["ident"], dernier["orfs"]), dialogue.fenetre.statusBar()))
     return page
 
 
@@ -118,7 +125,11 @@ def page_hydro(dialogue):
     fenetre.setSingleStep(2)
     fenetre.setValue(19)
     bouton = QPushButton("Tracer (Kyte-Doolittle)")
-    for w in (QLabel("Protéine :"), cible, QLabel("Fenêtre :"), fenetre, bouton):
+    btn_png = QPushButton("Figure (PNG/SVG)…")
+    btn_csv = QPushButton("CSV…")
+    for w in (btn_png, btn_csv):
+        w.setEnabled(False)
+    for w in (QLabel("Protéine :"), cible, QLabel("Fenêtre :"), fenetre, bouton, btn_png, btn_csv):
         ligne.addWidget(w)
     ligne.addStretch(1)
     layout.addLayout(ligne)
@@ -155,6 +166,11 @@ def page_hydro(dialogue):
         ax.set_title(ident)
         figure.tight_layout()
         canvas.draw()
+        # repris par les exports et par le rapport HTML
+        dialogue.hydropathie = {"ident": ident, "seq": seq, "profil": profil, "figure": figure,
+                                "legende": f"{ident}, fenêtre {fenetre.value()}, seuil 1,6"}
+        btn_png.setEnabled(True)
+        btn_csv.setEnabled(True)
         txt = [f"Fenêtre {fenetre.value()} ; seuil 1,6 (hélice transmembranaire : fenêtre 19)"]
         txt += [f"région hydrophobe {d}–{f} ({f - d + 1} aa)" for d, f in regions]
         if not regions:
@@ -162,6 +178,11 @@ def page_hydro(dialogue):
         sortie.setPlainText("\n".join(txt))
 
     bouton.clicked.connect(tracer)
+    btn_png.clicked.connect(lambda: exporter_figure(
+        dialogue, figure, "Exporter l'hydropathie", dialogue.fenetre.statusBar()))
+    btn_csv.clicked.connect(lambda: exporter_csv(
+        dialogue, table_hydropathie(dialogue.hydropathie["ident"], dialogue.hydropathie["profil"]),
+        dialogue.fenetre.statusBar()))
     return page
 
 

@@ -54,6 +54,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         QApplication.instance().styleHints().colorSchemeChanged.connect(self._schema_systeme)
         self.seqs = {"A": None, "B": None}  # (identifiant, séquence)
         self.labels = {}
+        self.analyse = None         # dernier alignement affiché (voir core.rapport)
+        self.contexte_dot = None    # séquences et réglages du dotplot affiché
         self.types = {"A": None, "B": None}  # type_sequence mis en cache au chargement
 
         centre = QWidget()
@@ -271,6 +273,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         ajouter(export, "export_dotplot", "&Dotplot (PNG/SVG)…", self.exporter_dotplot)
         ajouter(export, "export_texte", "Alignement (&texte)…", self.exporter_texte)
         ajouter(export, "export_fasta", "Alignement (&FASTA)…", self.exporter_fasta)
+        ajouter(export, "export_csv", "Alignement (&CSV)…", self.exporter_alignement_csv)
+        export.addSeparator()
+        ajouter(export, "export_rapport", "&Rapport HTML…", self.exporter_rapport)
 
         analyses = barre.addMenu("&Analyses")
         for i, groupe in enumerate(GROUPES_ANALYSES):
@@ -375,6 +380,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.actions["agrandir"].setEnabled(self.zone.currentIndex() == 1)
         self.actions["export_texte"].setEnabled(alignement)
         self.actions["export_fasta"].setEnabled(alignement)
+        self.actions["export_csv"].setEnabled(bool(self.analyse))
+        self.actions["export_rapport"].setEnabled(bool(self.analyse or self.contexte_dot))
         self._maj_barre_etat()
 
     def _maj_barre_etat(self):
@@ -444,6 +451,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             QMessageBox.warning(self, "Trop grand",
                                 "Séquences trop longues pour un dotplot complet.")
             return
+        contexte = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b, "seq_b": b.upper()}
         if self.chk_rc.isChecked():
             if type_sequence(b) != "nucleotide":
                 QMessageBox.information(self, "Dotplot",
@@ -453,6 +461,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             id_b = f"{id_b} (compl. inverse)"
         self.noms_dot = (id_a, id_b)
         self.k_dot = (self.seuil.value(), self.spin.value())
+        contexte["legende"] = "{} contre {}, stringence {} sur {}".format(id_a, id_b, *self.k_dot)
+        self._contexte_calcul = contexte        # devient contexte_dot une fois affiché
         self.lancer(f"Dotplot de {id_a} vs {id_b}", dotplot,
                     self._afficher_dotplot, a, b, self.spin.value(), self.seuil.value())
 
@@ -460,6 +470,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         if self.canvas.isHidden():          # résultat agrandi : on réaffiche le dotplot
             self.canvas.show()
             self.separateur.setSizes(self._tailles_normales)
+        self.contexte_dot = self._contexte_calcul
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
         self.canvas.draw()
@@ -484,12 +495,16 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             args = (mode, p["match"], p["mismatch"], p["ouverture"], p["extension"], None)
             self.info_bareme = (f"ADN : match {p['match']}, mismatch {p['mismatch']}, "
                                 f"gap {p['ouverture']}/{p['extension']}")
+        self._contexte_calcul = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b,
+                                 "seq_b": b.upper(), "mode": mode, "bareme": self.info_bareme}
         self.lancer(f"Alignement {mode} de {id_a} vs {id_b}", aligner_complet,
                     self._afficher_alignement, a.upper(), b.upper(), *args)
 
     def _afficher_alignement(self, resultat):
         score, la, lb, (da, fa), (db, fb) = resultat
         self.dernier = (self.ids_align, la, lb)
+        self.analyse = dict(self._contexte_calcul, score=score, ligne_a=la, ligne_b=lb,
+                            pos_a=(da, fa), pos_b=(db, fb))
         milieu = "".join("|" if x == y else " " for x, y in zip(la, lb))
         ident = milieu.count("|")
         texte = [f"Mode : {self.mode_calcule} | score : {score} | identité : {ident}/{len(la)}",

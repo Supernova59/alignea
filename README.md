@@ -13,7 +13,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Motifs Prosite (recherche sur les deux brins)
 - Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
 - Alignement multiple (Clustal Omega ou MAFFT installé en local)
-- Exports : dotplot PNG/SVG, alignement texte et FASTA aligné
+- Exports : figures PNG/SVG, tableaux CSV, alignement texte et FASTA aligné, rapport HTML autonome
 - Rich Presence Discord (facultative)
 
 ## Captures d'écran

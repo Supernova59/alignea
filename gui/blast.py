@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
 
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
 from core.ncbi import telecharger_fasta
+from core.rapport import table_blast
 from gui.dialogues import FenetreOutil, message, unique
+from gui.exports import exporter_csv
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -126,6 +128,11 @@ class DialogueBlast(FenetreOutil):
         bas.addWidget(self.cible_hit)
         bas.addWidget(self.btn_hit)
         bas.addStretch(1)
+        self.btn_csv = QPushButton("Exporter en CSV…")
+        self.btn_csv.setEnabled(False)
+        self.btn_csv.clicked.connect(lambda: exporter_csv(
+            self, table_blast(self.hits), self.fenetre.statusBar()))
+        bas.addWidget(self.btn_csv)
         layout.addLayout(bas)
 
         self.minuteur = QTimer(self)
@@ -188,6 +195,7 @@ class DialogueBlast(FenetreOutil):
         self.table.setRowCount(0)
         self.detail.clear()
         self.hits = []
+        self.btn_csv.setEnabled(False)
         self.debut = time.time()
         self.minuteur.start(1000)
         self._tic()
@@ -241,6 +249,7 @@ class DialogueBlast(FenetreOutil):
     def _fin(self, hits):
         self._liberer()
         self.hits = hits
+        self.btn_csv.setEnabled(bool(hits))
         self.etat.setText(f"{len(hits)} hit(s) en {int(time.time() - self.debut)} s"
                           if hits else "Aucun hit sous ce seuil.")
         self.table.setRowCount(len(hits))

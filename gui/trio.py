@@ -1,5 +1,6 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -10,8 +11,10 @@ from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
 from core.ncbi import telecharger_fasta
+from core.rapport import table_comparaison
 from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import FenetreOutil, avertir, independante, message, ramener, unique
+from gui.exports import exporter_csv
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -218,6 +221,10 @@ class DialogueTrio(FenetreOutil):
         layout.addWidget(QLabel(
             f"Paire la plus proche : {meilleur['a']} vs {meilleur['b']} "
             f"({meilleur['identite']:.1f} % d'identité)\n" + texte_bareme))
+        btn_csv = QPushButton("Exporter en CSV…")
+        btn_csv.clicked.connect(lambda: exporter_csv(
+            self, table_comparaison(resultats), self.fenetre.statusBar()))
+        layout.addWidget(btn_csv, 0, Qt.AlignLeft)
         layout.addStretch(1)
         return page
 
