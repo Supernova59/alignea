@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
@@ -28,6 +28,7 @@ from gui.demo import DemoMixin
 from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
 from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as parametres
+from gui.depot import repartir
 from gui.dialogues import message, montrer_onglet
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
@@ -36,7 +37,8 @@ from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
 MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
-           "Fichier > Charger (Ctrl+O / Ctrl+Shift+O), ou un téléchargement NCBI ;\n"
+           "Dépose ici un ou deux fichiers FASTA, ou passe par Fichier > Charger\n"
+           "(Ctrl+O / Ctrl+Shift+O) ou un téléchargement NCBI ;\n"
            "le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie, cours…).")
 
 
@@ -105,6 +107,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         for w in (self.etat_seqs, self.etat_mode, self.etat_resultat):
             self.statusBar().addPermanentWidget(w)
         self.mode.currentTextChanged.connect(self.maj_etat)
+
+        # glisser-déposer : sans cela, les zones de texte capteraient le fichier elles-mêmes
+        self.setAcceptDrops(True)
+        for w in (self.accession, self.email, self.sortie, self.sortie.viewport()):
+            w.setAcceptDrops(False)
 
         self._occupe = False
         self.accession.textChanged.connect(self.maj_etat)
@@ -371,6 +378,45 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
         self._stringence_selon_type()
         self.maj_etat()
+
+    # ---------- glisser-déposer ----------
+    @staticmethod
+    def _fichiers_deposes(event):
+        return [u.toLocalFile() for u in event.mimeData().urls()
+                if u.isLocalFile() and Path(u.toLocalFile()).is_file()]
+
+    def dragEnterEvent(self, event):
+        if self._fichiers_deposes(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        chemins = self._fichiers_deposes(event)
+        event.acceptProposedAction()
+        # après le retour de l'événement : une boîte de dialogue ouverte ici figerait la
+        # fenêtre d'où vient le fichier (l'explorateur) tant qu'elle n'est pas fermée
+        QTimer.singleShot(0, lambda: self.deposer(chemins))
+
+    def deposer(self, chemins):
+        if self._occupe:
+            message(self, "Dépôt", "Un calcul est en cours : attends qu'il se termine.")
+            return
+        action, valeur = repartir(chemins, bool(self.seqs["A"]), bool(self.seqs["B"]))
+        if action == "refuser":
+            message(self, "Dépôt", valeur)
+        elif action == "session":
+            self.charger_session(valeur)
+        elif action == "charger":
+            for cle, chemin in valeur.items():
+                self.charger_chemin(cle, chemin)
+        else:
+            boite = QMessageBox(QMessageBox.Question, "Dépôt", "A et B sont déjà chargées. "
+                                f"Que remplacer par « {Path(valeur).name} » ?",
+                                QMessageBox.Cancel, self)
+            boutons = {boite.addButton(f"Séquence {c}", QMessageBox.AcceptRole): c for c in "AB"}
+            boite.exec()
+            cle = boutons.get(boite.clickedButton())
+            if cle:
+                self.charger_chemin(cle, valeur)
 
     def statut(self, texte):
         self.statusBar().showMessage(texte)

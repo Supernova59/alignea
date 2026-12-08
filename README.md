@@ -5,7 +5,7 @@
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
 ## Fonctions
-- Chargement de FASTA, téléchargement NCBI (cache local) et recherche NCBI par mot-clé
+- Chargement de FASTA (glisser-déposer), téléchargement NCBI (cache local) et recherche NCBI par mot-clé
 - Dotplot (fenêtre réglable, option complément inverse)
 - Alignement de deux séquences : global, semi-global, local ; ADN (barème modifiable) et protéines (BLOSUM62)
 - Comparaison de trois séquences (A/B/C) avec résumé et dotplots par paire
