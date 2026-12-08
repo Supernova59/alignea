@@ -1,3 +1,4 @@
+import sys
 import stat
 import pytest
 from core import msa
@@ -20,6 +21,7 @@ def _faux_programme(tmp_path, nom):
     return str(script)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="faux programme en script shell")
 def test_aligner_multiple_avec_faux_programme(tmp_path):
     prog = _faux_programme(tmp_path, "clustalo")
     r = msa.aligner_multiple([("x y", "ACGT"), ("z", "ACGT")], programme=prog)
@@ -71,6 +73,7 @@ def test_trouver_programme_path_puis_tools(monkeypatch, tmp_path):
     assert msa.trouver_programme([tmp_path]) == "/usr/bin/clustalo"  # le PATH d'abord
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="pas de bit exécutable sous Windows")
 def test_trouver_programme_ignore_non_executable(monkeypatch, tmp_path):
     monkeypatch.setattr(msa.shutil, "which", lambda nom: None)
     (tmp_path / "clustalo").write_text("")                           # pas exécutable

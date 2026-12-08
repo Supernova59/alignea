@@ -42,7 +42,7 @@ def test_dossier_application():
     racine = Path(__file__).resolve().parent.parent
     assert chemins.dossier_application(empaquete=False) == racine
     exe = Path("/opt/Alignea/Alignea.exe")
-    assert chemins.dossier_application(empaquete=True, executable=str(exe)) == exe.parent
+    assert chemins.dossier_application(empaquete=True, executable=str(exe)) == exe.resolve().parent
 
 
 def test_dossiers_outils(tmp_path):
