@@ -38,7 +38,7 @@ def conseil_installation(systeme=None):
     """Message quand aucun programme d'alignement multiple n'est trouvé."""
     if (systeme or sys.platform) == "win32":
         return ("aucun programme d'alignement multiple trouvé : place clustalo.exe "
-                "(Clustal Omega) dans le dossier tools à côté de Seqora.exe "
+                "(Clustal Omega) dans le dossier tools à côté d'Alignea.exe "
                 "(voir docs/windows.md)")
     return ("aucun programme d'alignement multiple trouvé "
             "(installe-le avec : sudo apt install clustalo)")

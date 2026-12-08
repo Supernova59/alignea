@@ -1,6 +1,6 @@
-"""Seqora en ligne de commande : réutilise core/ (jamais gui/ ni PySide6).
+"""Alignea en ligne de commande : réutilise core/ (jamais gui/ ni PySide6).
 
-Exemple : python seqora_cli.py align exemples/m1.fasta exemples/m2.fasta --mode local
+Exemple : python alignea_cli.py align exemples/m1.fasta exemples/m2.fasta --mode local
 """
 import argparse
 import sys
@@ -177,8 +177,8 @@ SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue, _pa
 
 
 def construire_parser():
-    parser = argparse.ArgumentParser(prog="seqora_cli",
-                                     description="Outils Seqora en ligne de commande.")
+    parser = argparse.ArgumentParser(prog="alignea_cli",
+                                     description="Outils Alignea en ligne de commande.")
     sous = parser.add_subparsers(dest="commande", required=True)
     for ajouter in SOUS_COMMANDES:
         ajouter(sous)

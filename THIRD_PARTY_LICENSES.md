@@ -1,6 +1,6 @@
 # Licences des composants tiers
 
-Seqora est distribué sous GPL-3.0-or-later (voir `LICENSE`). Il s'appuie sur les
+Alignea est distribué sous GPL-3.0-or-later (voir `LICENSE`). Il s'appuie sur les
 bibliothèques suivantes, chacune sous sa propre licence. Les licences ci-dessous ont été
 relevées dans les métadonnées des paquets installés (`requirements.txt`), pas devinées.
 
@@ -13,7 +13,7 @@ relevées dans les métadonnées des paquets installés (`requirements.txt`), pa
 | matplotlib | 3.10.9 | Matplotlib License (fondée sur la PSF License) ; polices DejaVu et STIX sous leurs licences | https://matplotlib.org — https://matplotlib.org/stable/project/license.html |
 | pypresence | 4.6.2 | MIT | https://github.com/qwertyquerty/pypresence |
 | defusedxml | 0.7.1 | Python Software Foundation License | https://github.com/tiran/defusedxml |
-| discord.py (bot uniquement, non inclus dans Seqora.exe) | 2.6.4 | MIT | https://github.com/Rapptz/discord.py |
+| discord.py (bot uniquement, non inclus dans Alignea.exe) | 2.6.4 | MIT | https://github.com/Rapptz/discord.py |
 
 Autres dépendances embarquées par matplotlib : Pillow (MIT-CMU), contourpy (BSD 3-Clause),
 cycler (BSD), fonttools (MIT), kiwisolver (BSD), packaging (Apache-2.0 OR BSD-2-Clause),

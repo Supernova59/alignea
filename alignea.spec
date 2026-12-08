@@ -1,8 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Construction Windows de Seqora avec PyInstaller (mode « onedir », sans console).
+"""Construction Windows d'Alignea avec PyInstaller (mode « onedir », sans console).
 
-À lancer via build_windows.ps1 (ou : python -m PyInstaller --noconfirm --clean seqora.spec).
-Résultat : dist/Seqora/Seqora.exe, avec à côté :
+À lancer via build_windows.ps1 (ou : python -m PyInstaller --noconfirm --clean alignea.spec).
+Résultat : dist/Alignea/Alignea.exe, avec à côté :
   _internal/   Python, Qt, numpy, matplotlib, Biopython…
   exemples/    FASTA de test (ouvrables depuis Fichier > Charger)
   LICENSE, THIRD_PARTY_LICENSES.md
@@ -19,7 +19,7 @@ RACINE = Path(SPECPATH)
 sys.path.insert(0, str(RACINE))
 from core.version import LICENCE, NOM, VERSION, version_tuple  # noqa: E402
 
-# propriétés de Seqora.exe (clic droit > Propriétés > Détails), depuis core/version.py ;
+# propriétés d'Alignea.exe (clic droit > Propriétés > Détails), depuis core/version.py ;
 # versioninfo dépend de pefile, installé avec PyInstaller sous Windows seulement
 INFOS_VERSION = None
 if sys.platform == "win32":
@@ -41,13 +41,13 @@ if sys.platform == "win32":
         ],
     )
 
-ICONE = RACINE / "assets" / "seqora.ico"
+ICONE = RACINE / "assets" / "alignea.ico"
 
 # Biopython lit des fichiers de données à l'exécution : matrices BLOSUM/PAM
 # (Bio/Align/substitution_matrices/data) et DTD/XSD pour Entrez.read (Bio/Entrez).
 datas = collect_data_files("Bio")
 # icône des fenêtres Qt (lue dans _internal/assets via core.chemins.icone_application)
-datas += [(str(RACINE / "assets" / "seqora.png"), "assets")]
+datas += [(str(RACINE / "assets" / "alignea.png"), "assets")]
 # licences aussi dans _internal/ (lisibles depuis l'application)
 datas += [(str(RACINE / "LICENSE"), "."), (str(RACINE / "THIRD_PARTY_LICENSES.md"), ".")]
 
@@ -88,7 +88,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,       # onedir : les DLL restent dans _internal/
-    name="Seqora",
+    name="Alignea",
     console=False,               # application fenêtrée, sans console
     icon=str(ICONE) if ICONE.exists() else None,
     version=INFOS_VERSION,
@@ -103,11 +103,11 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name="Seqora",
+    name="Alignea",
 )
 
-# À côté de Seqora.exe : exemples/ (accessibles à l'utilisateur) et tools/ (outils externes).
-DOSSIER = Path(DISTPATH) / "Seqora"
+# À côté d'Alignea.exe : exemples/ (accessibles à l'utilisateur) et tools/ (outils externes).
+DOSSIER = Path(DISTPATH) / "Alignea"
 shutil.copytree(RACINE / "exemples", DOSSIER / "exemples", dirs_exist_ok=True)
 # licences à côté de l'exe (donc dans le zip distribué)
 for licence in ("LICENSE", "THIRD_PARTY_LICENSES.md"):

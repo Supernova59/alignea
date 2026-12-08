@@ -1,4 +1,4 @@
-"""Bot Discord de Seqora (commandes slash). Les calculs viennent de core/ via bot/format.py.
+"""Bot Discord d'Alignea (commandes slash). Les calculs viennent de core/ via bot/format.py.
 
 Lancer depuis la racine du projet :
     pip install -r bot/requirements.txt
@@ -22,7 +22,7 @@ from bot import format as fmt
 from core.blast import Annulation, lancer_blast
 from core.version import NOM, VERSION
 
-log = logging.getLogger("seqora.bot")
+log = logging.getLogger("alignea.bot")
 
 
 class Bot(discord.Client):

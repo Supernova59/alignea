@@ -23,7 +23,7 @@ class FenetreAPropos(FenetreOutil):
 
     def __init__(self, fenetre):
         super().__init__(fenetre)
-        self.setWindowTitle(f"À propos de {NOM}")
+        self.setWindowTitle(f"À propos d'{NOM}")
         layout = QVBoxLayout(self)
         haut = QHBoxLayout()
         logo = QLabel()

@@ -2,6 +2,7 @@
 import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+from core.chemins import reprendre_ancien_cache
 from gui.erreurs import installer as installer_gestionnaire_erreurs
 from gui.fenetre import Fenetre
 from gui.presence import Presence
@@ -12,11 +13,12 @@ if sys.platform == "win32":
     # identité propre dans la barre des tâches (sinon icône et regroupement de python.exe)
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Seqora.App")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Alignea.App")
     except Exception:
         pass
 app = QApplication(sys.argv)
 installer_gestionnaire_erreurs()
+reprendre_ancien_cache()
 presence = None if rapport else Presence()
 if presence:
     presence.maj("Analyse de séquences")

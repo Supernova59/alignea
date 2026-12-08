@@ -297,7 +297,7 @@ class DialogueBlast(FenetreOutil):
         boite = QMessageBox(QMessageBox.Question, "BLAST en cours",
                             "Une requête BLAST est en cours.", parent=self)
         if en_quittant:
-            boite.setInformativeText("Quitter Seqora annule la requête.")
+            boite.setInformativeText("Quitter Alignea annule la requête.")
             annuler = boite.addButton("Annuler la requête et quitter",
                                       QMessageBox.DestructiveRole)
             fond = None

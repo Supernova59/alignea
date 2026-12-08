@@ -15,7 +15,7 @@ def test_module_sans_qt_a_l_import():
 
 def test_fichier_rapport():
     assert fichier_rapport(["main.py"]) is None
-    assert fichier_rapport(["Seqora.exe", "--auto-verification", "r.txt"]) == Path("r.txt")
+    assert fichier_rapport(["Alignea.exe", "--auto-verification", "r.txt"]) == Path("r.txt")
     for argv in (["x", "--auto-verification"], ["x", "--auto-verification", "-v"]):
         with pytest.raises(SystemExit):
             fichier_rapport(argv)

@@ -27,7 +27,7 @@ LONGUEUR_MAX = 50_000
 # périodique (CMD=Get), ce qui permet d'annuler entre deux interrogations.
 # https://ncbi.github.io/blast-cloud/dev/api.html
 URL_BLAST = "https://blast.ncbi.nlm.nih.gov/Blast.cgi"
-OUTIL = "seqora"
+OUTIL = "alignea"
 DELAI_RESEAU = 30            # secondes max par requête HTTP
 PREMIERE_ATTENTE = (20, 60)  # bornes de l'attente initiale (RTOE, estimation de NCBI)
 INTERVALLE = 60              # puis une interrogation par minute au plus (règle du NCBI)

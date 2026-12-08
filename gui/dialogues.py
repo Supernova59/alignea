@@ -1,6 +1,6 @@
 """Dialogues non modaux à instance unique, et messages qui ne bloquent que leur fenêtre.
 
-Aucun dialogue de Seqora n'est modal : la fenêtre principale reste utilisable. Un message
+Aucun dialogue d'Alignea n'est modal : la fenêtre principale reste utilisable. Un message
 affiché par un dialogue (QMessageBox.information/warning, qui passent par exec() en mode
 application-modal) bloquait toute l'application, même quand ce dialogue était réduit ou
 caché derrière une autre fenêtre : d'où message() ci-dessous."""

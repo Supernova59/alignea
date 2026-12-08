@@ -45,7 +45,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.presence = presence
         self.tache = None
         self.setWindowTitle(NOM)
-        # icône de toutes les fenêtres (principale et outils) ; assets/ est embarqué par seqora.spec
+        # icône de toutes les fenêtres (principale et outils) ; assets/ est embarqué par alignea.spec
         QApplication.instance().setWindowIcon(QIcon(str(icone_application())))
         self.choix_theme = parametres().value("theme", "systeme")
         if self.choix_theme not in CHOIX:
@@ -296,7 +296,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.actions[f"theme_{cle}"] = action
 
         aide = barre.addMenu("Aid&e")
-        ajouter(aide, "apropos", f"À &propos de {NOM}…", self.ouvrir_apropos)
+        ajouter(aide, "apropos", f"À &propos d'{NOM}…", self.ouvrir_apropos)
 
     def ouvrir_analyse(self, cle):
         """Ouvre (ou ramène devant) le dialogue de l'entrée `cle`, sur le bon onglet."""

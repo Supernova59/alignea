@@ -6,7 +6,7 @@ def fasta_aligne(id_a, ligne_a, id_b, ligne_b, largeur=60):
     return bloc(id_a, ligne_a) + bloc(id_b, ligne_b)
 
 
-def orfs_vers_gff3(seqid, orfs, source="Seqora"):
+def orfs_vers_gff3(seqid, orfs, source="Alignea"):
     """Exporte une liste d'ORFs au format standard GFF3 (9 colonnes)."""
     ident = seqid.strip().replace(" ", "_") or "seq"
     lignes = ["##gff-version 3"]

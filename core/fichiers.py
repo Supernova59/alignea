@@ -1,4 +1,4 @@
-"""Garde-fous sur les fichiers lus par Seqora (logique pure, sans Qt)."""
+"""Garde-fous sur les fichiers lus par Alignea (logique pure, sans Qt)."""
 import os
 
 TAILLE_MAX = 200 * 1024 * 1024      # 200 Mo : au-delà, la lecture en mémoire devient risquée

@@ -42,7 +42,7 @@ def test_configurer_entrez(monkeypatch):
     for attribut in ("email", "tool", "api_key"):
         monkeypatch.setattr(Entrez, attribut, getattr(Entrez, attribut, None))
     assert ncbi.configurer_entrez("moi@exemple.fr", {}) == "moi@exemple.fr"
-    assert (Entrez.email, Entrez.tool, Entrez.api_key) == ("moi@exemple.fr", "seqora", None)
+    assert (Entrez.email, Entrez.tool, Entrez.api_key) == ("moi@exemple.fr", "alignea", None)
     env = {"NCBI_EMAIL": "env@exemple.fr", "NCBI_API_KEY": "cle123"}
     assert ncbi.configurer_entrez("", env) == "env@exemple.fr"         # champ vide : variable
     assert Entrez.api_key == "cle123"

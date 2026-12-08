@@ -11,7 +11,7 @@ from pathlib import Path
 from core.chemins import dossier_cache
 from core.version import NOM, VERSION
 
-JOURNAL = "seqora.log"
+JOURNAL = "alignea.log"
 TAILLE_MAX_JOURNAL = 1024 * 1024        # au-delà, le journal repart de zéro
 
 

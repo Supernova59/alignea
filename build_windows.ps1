@@ -1,12 +1,12 @@
 ﻿<#
 .SYNOPSIS
-  Construit Seqora pour Windows avec PyInstaller : dist\Seqora\Seqora.exe (mode onedir).
+  Construit Alignea pour Windows avec PyInstaller : dist\Alignea\Alignea.exe (mode onedir).
 
 .DESCRIPTION
   1. crée un environnement virtuel Windows (.venv-win) s'il n'existe pas ;
   2. y installe requirements.txt et PyInstaller ;
-  3. lance PyInstaller avec seqora.spec ;
-  4. lance Seqora.exe --auto-verification et affiche le rapport (sauf -SansVerification).
+  3. lance PyInstaller avec alignea.spec ;
+  4. lance Alignea.exe --auto-verification et affiche le rapport (sauf -SansVerification).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
@@ -16,7 +16,7 @@
 param(
     [string]$Python = "",          # interpréteur à utiliser pour créer le venv (défaut : py -3, puis python)
     [switch]$Propre,               # supprime build\, dist\ et .venv-win\ avant de construire
-    [switch]$SansVerification      # ne lance pas Seqora.exe --auto-verification à la fin
+    [switch]$SansVerification      # ne lance pas Alignea.exe --auto-verification à la fin
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,7 +56,7 @@ if (-not (Test-Path $py)) {
 $version = & $py -c "import sys; print('%d.%d' % sys.version_info[:2])"
 Write-Host "Python du venv : $version ($py)"
 if ([version]$version -lt [version]"3.10" -or [version]$version -ge [version]"3.14") {
-    Write-Warning "Seqora est testé avec Python 3.10 à 3.13 ; les versions figées de requirements.txt peuvent manquer pour $version."
+    Write-Warning "Alignea est testé avec Python 3.10 à 3.13 ; les versions figées de requirements.txt peuvent manquer pour $version."
 }
 
 Etape "Installation des dépendances (requirements.txt + PyInstaller $VersionPyInstaller)"
@@ -66,26 +66,26 @@ Verifier-Code "la mise à jour de pip"
 Verifier-Code "l'installation des dépendances"
 
 Etape "Construction avec PyInstaller"
-& $py -m PyInstaller --noconfirm --clean seqora.spec
+& $py -m PyInstaller --noconfirm --clean alignea.spec
 Verifier-Code "PyInstaller"
 
-$exe = Join-Path $PSScriptRoot "dist\Seqora\Seqora.exe"
-if (-not (Test-Path $exe)) { throw "Seqora.exe introuvable après la construction : $exe" }
+$exe = Join-Path $PSScriptRoot "dist\Alignea\Alignea.exe"
+if (-not (Test-Path $exe)) { throw "Alignea.exe introuvable après la construction : $exe" }
 
 if (-not $SansVerification) {
-    Etape "Auto-vérification de Seqora.exe"
+    Etape "Auto-vérification d'Alignea.exe"
     $rapport = Join-Path $PSScriptRoot "dist\verification.txt"
     if (Test-Path $rapport) { Remove-Item $rapport }
     $proc = Start-Process -FilePath $exe -ArgumentList "--auto-verification", "`"$rapport`"" -PassThru
     if (-not $proc.WaitForExit(120000)) {
         $proc.Kill()
-        throw "Seqora.exe ne s'est pas terminé en 2 minutes (fenêtre d'erreur ouverte ?)"
+        throw "Alignea.exe ne s'est pas terminé en 2 minutes (fenêtre d'erreur ouverte ?)"
     }
     if (Test-Path $rapport) { Get-Content $rapport -Encoding UTF8 | Write-Host }
-    else { Write-Warning "Aucun rapport écrit : Seqora.exe a échoué avant de démarrer (code $($proc.ExitCode))." }
+    else { Write-Warning "Aucun rapport écrit : Alignea.exe a échoué avant de démarrer (code $($proc.ExitCode))." }
     if ($proc.ExitCode -ne 0) { throw "auto-vérification en échec (code $($proc.ExitCode)) : voir le rapport ci-dessus" }
 }
 
 Etape "Terminé"
 Write-Host "Application : $exe" -ForegroundColor Green
-Write-Host "Pour la distribuer, copie (ou zippe) tout le dossier dist\Seqora, pas seulement l'exe."
+Write-Host "Pour la distribuer, copie (ou zippe) tout le dossier dist\Alignea, pas seulement l'exe."

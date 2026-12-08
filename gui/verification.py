@@ -1,4 +1,4 @@
-"""Auto-vérification du démarrage : `Seqora.exe --auto-verification rapport.txt`.
+"""Auto-vérification du démarrage : `Alignea.exe --auto-verification rapport.txt`.
 
 Une application Windows sans console n'affiche rien quand elle échoue au démarrage ;
 cette option ouvre la fenêtre, exerce les briques les plus fragiles une fois empaquetées
@@ -33,7 +33,7 @@ def verifier(fenetre, rapport):
     from core.genbank import lire_sequences
     from core.msa import trouver_programme
 
-    lignes = [f"Seqora - auto-vérification ({platform.platform()}, Python {sys.version.split()[0]})"]
+    lignes = [f"Alignea - auto-vérification ({platform.platform()}, Python {sys.version.split()[0]})"]
     ok = True
 
     def etape(nom, fonction):
@@ -72,7 +72,7 @@ def verifier(fenetre, rapport):
         fenetre.figure.clear()
         tracer_dotplot(dotplot(a, b, 11, 6), fenetre.figure.add_subplot(111), na, nb)
         fenetre.canvas.draw()
-        chemin = Path(tempfile.gettempdir()) / "seqora-verification.png"
+        chemin = Path(tempfile.gettempdir()) / "alignea-verification.png"
         fenetre.figure.savefig(chemin)
         return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
     etape("dotplot matplotlib (qtagg)", figure)

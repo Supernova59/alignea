@@ -1,4 +1,4 @@
-# Seqora
+# Alignea
 
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
@@ -16,7 +16,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 
 ## Télécharger (Windows)
 Zip prêt à l'emploi sur la page [Releases](https://github.com/Supernova59/bioapp/releases) :
-le décompresser, puis lancer `Seqora.exe`. L'exécutable n'étant pas signé, Windows SmartScreen
+le décompresser, puis lancer `Alignea.exe` (`Seqora.exe` jusqu'à la v0.1.1, avant le changement de nom). L'exécutable n'étant pas signé, Windows SmartScreen
 peut l'arrêter : « Informations complémentaires », puis « Exécuter quand même ». Vérifier
 d'abord l'empreinte SHA-256 du zip ([docs/windows.md](docs/windows.md#vérifier-le-téléchargement)).
 
@@ -29,20 +29,20 @@ d'abord l'empreinte SHA-256 du zip ([docs/windows.md](docs/windows.md#vérifier-
     ./lancer.sh        # ou : python main.py
 
 ## Windows
-Application autonome `Seqora.exe` construite avec PyInstaller : voir [docs/windows.md](docs/windows.md)
+Application autonome `Alignea.exe` construite avec PyInstaller : voir [docs/windows.md](docs/windows.md)
 (`build_windows.ps1`, à lancer dans PowerShell).
 
 ## Ligne de commande (sans interface graphique)
-`seqora_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
+`alignea_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
 
-    python seqora_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
-    python seqora_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
-    python seqora_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
-    python seqora_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
-    python seqora_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
-    python seqora_cli.py n50 contigs.fasta
+    python alignea_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
+    python alignea_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
+    python alignea_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
+    python alignea_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
+    python alignea_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
+    python alignea_cli.py n50 contigs.fasta
 
-`python seqora_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
+`python alignea_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 
 ## Bot Discord
 `bot/bot.py` (discord.py, commandes slash `/evalue`, `/orf`, `/align`, `/n50`) réutilise `core/` ;

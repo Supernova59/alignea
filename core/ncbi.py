@@ -7,7 +7,7 @@ from Bio import Entrez
 from core.chemins import dossier_cache
 
 CACHE = dossier_cache()
-OUTIL = "seqora"
+OUTIL = "alignea"
 MOTIF_ACCESSION = re.compile(r"[A-Za-z0-9_.]+")   # sert aussi de nom de fichier du cache
 
 

@@ -1,24 +1,28 @@
-"""Réglages persistants de Seqora (QSettings), avec reprise unique des réglages
-enregistrés sous l'ancien nom de l'application (« bioapp »)."""
+"""Réglages persistants d'Alignea (QSettings), avec reprise unique des réglages
+enregistrés sous un ancien nom de l'application (« Seqora », sinon « bioapp »)."""
 from PySide6.QtCore import QSettings
 
-NOM = "Seqora"
-ANCIEN_NOM = "bioapp"
+NOM = "Alignea"
+ANCIENS_NOMS = ("Seqora", "bioapp")     # du plus récent au plus ancien
 _migre = False
 
 
 def reglages():
-    """QSettings de l'application. Au premier appel, si aucun réglage Seqora n'existe,
-    copie ceux de bioapp (e-mail NCBI, dossier, thème) ; les anciens sont laissés en place."""
+    """QSettings de l'application. Au premier appel, si aucun réglage Alignea n'existe,
+    copie ceux du nom précédent (e-mail NCBI, dossier, thème) ; les anciens sont laissés en place."""
     global _migre
     nouveaux = QSettings(NOM, NOM)
     if not _migre:
         _migre = True
         if not nouveaux.allKeys():
-            anciens = QSettings(ANCIEN_NOM, ANCIEN_NOM)
-            for cle in anciens.allKeys():
-                nouveaux.setValue(cle, anciens.value(cle))
-            nouveaux.sync()
+            for nom in ANCIENS_NOMS:
+                anciens = QSettings(nom, nom)
+                cles = anciens.allKeys()
+                for cle in cles:
+                    nouveaux.setValue(cle, anciens.value(cle))
+                if cles:
+                    nouveaux.sync()
+                    break
     return nouveaux
 
 

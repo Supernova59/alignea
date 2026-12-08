@@ -1,6 +1,6 @@
-"""Identité de Seqora : une seule source pour la version (reprise par la fenêtre
-« À propos », seqora.spec pour les propriétés de Seqora.exe, et le bot Discord)."""
-NOM = "Seqora"
+"""Identité d'Alignea : une seule source pour la version (reprise par la fenêtre
+« À propos », alignea.spec pour les propriétés d'Alignea.exe, et le bot Discord)."""
+NOM = "Alignea"
 VERSION = "0.1.1"
 LICENCE = "GPL-3.0-or-later"
 DEPOT = "https://github.com/Supernova59/bioapp"

@@ -38,7 +38,7 @@ class Presence:
         try:
             self.rpc.update(details="Bio-informatique", state=etat,
                             start=self.debut,
-                            large_image="logo", large_text="Seqora")
+                            large_image="logo", large_text="Alignea")
         except Exception:
             self.rpc = None
 
