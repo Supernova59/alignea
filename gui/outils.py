@@ -5,9 +5,10 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
 
 from core.comparaison import choisir_bareme
 from core.motifs import chercher_motif
+from core.processus import executer
 from core.rapport import table_motifs
 from core.significativite import significativite
-from gui.dialogues import FenetreOutil, avertir, message, unique
+from gui.dialogues import FenetreOutil, avertir, message, taille_acceptee, unique
 from gui.exports import exporter_csv
 from gui.travailleur import Travailleur
 
@@ -112,7 +113,7 @@ class DialogueOutils(FenetreOutil):
 
     @staticmethod
     def _calcul(a, b, n, mode, params):
-        return significativite(a, b, melanges=n, mode=mode, **params)
+        return executer(len(a) * len(b), significativite, a, b, melanges=n, mode=mode, **params)
 
     def calculer(self):
         if self.tache is not None and self.tache.isRunning():
@@ -121,6 +122,8 @@ class DialogueOutils(FenetreOutil):
         if ea is None or eb is None:
             return
         (id_a, a), (id_b, b) = ea, eb
+        if not taille_acceptee(self, len(a), len(b)):
+            return
         p = {k: v.value() for k, v in self.fenetre.params.items()}
         params, description = choisir_bareme(a.upper(), b.upper(), **p)
         self.contexte = (id_a, id_b, self.mode_signif.currentText(), description)

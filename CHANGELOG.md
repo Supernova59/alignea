@@ -13,6 +13,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
   BLAST), figure d'hydropathie en PNG ou SVG.
 - Sessions : séquences, paramètres et fenêtres ouvertes dans un fichier JSON (menu Fichier).
 - Glisser-déposer d'un ou deux fichiers de séquences, ou d'une session, sur la fenêtre principale.
+- Grandes séquences : confirmation avant un alignement de plus de 10 millions de cellules, refus
+  au-delà de 100 millions (l'ancienne limite était de 25 millions, sans conseil).
 
 ### Modifié
 - L'application s'appelle désormais **Alignea** (auparavant Seqora). Réglages et cache sont
@@ -22,6 +24,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Alignement : un score nul et un alignement vide étaient affichés, sans erreur, quand une
   protéine contenait un résidu absent de la matrice (sélénocystéine U…), quand aucun résidu
   n'était apparié en global ou semi-global, ou avec une séquence vide.
+- L'interface ne gèle plus pendant un grand alignement (calcul dans un processus séparé).
 - Comparaison A/B/C : étiquette de l'axe horizontal du dotplot coupée.
 
 ## [0.1.1] - 2026-12-01

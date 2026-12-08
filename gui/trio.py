@@ -10,24 +10,28 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
+from core.limites import CELLULES_DOTPLOT, pire_paire
 from core.ncbi import telecharger_fasta
+from core.processus import executer
 from core.rapport import table_comparaison
 from gui.couleurs import blocs_alignement, colorer_alignement
-from gui.dialogues import FenetreOutil, avertir, independante, message, ramener, unique
+from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
+                           taille_acceptee, unique)
 from gui.exports import exporter_csv
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
-MAX_CASES = 25_000_000
 RIEN_EN_C = "C : (rien chargé) — A et B viennent de la fenêtre principale"
 
 
 def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_dot=None):
-    resultats = comparer(sequences, mode=mode, matrice_auto=matrice_auto, **bareme)
+    longueur_1, longueur_2 = pire_paire(len(s) for s in sequences.values())
+    resultats = executer(longueur_1 * longueur_2, comparer, sequences, mode=mode,
+                         matrice_auto=matrice_auto, **bareme)
     matrices = {}
     for r in resultats:
         a, b = sequences[r["a"]].upper(), sequences[r["b"]].upper()
-        if len(a) * len(b) <= MAX_CASES:
+        if len(a) * len(b) <= CELLULES_DOTPLOT:
             try:
                 matrices[(r["a"], r["b"])] = dotplot(a, b, fenetre=fenetre_dot, seuil=seuil_dot)
             except ValueError:
@@ -167,6 +171,8 @@ class DialogueTrio(FenetreOutil):
         sequences = {f"A ({seqs['A'][0]})": seqs["A"][1],
                      f"B ({seqs['B'][0]})": seqs["B"][1],
                      f"C ({self.seq_c[0]})": self.seq_c[1]}
+        if not taille_acceptee(self, *pire_paire(len(s) for s in sequences.values())):
+            return
         bareme = {k: v.value() for k, v in self.fenetre.params.items()}
         self.btn_go.setEnabled(False)
         self.onglets.clear()

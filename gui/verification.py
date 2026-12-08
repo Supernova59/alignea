@@ -67,6 +67,14 @@ def verifier(fenetre, rapport):
         return f"score {score} (BLOSUM62 lue dans les données de Biopython)"
     etape("alignement", alignement)
 
+    def processus():
+        import os
+        from core.processus import executer_isole
+        if executer_isole(os.getpid) == os.getpid():
+            raise RuntimeError("le calcul n'a pas eu lieu dans un autre processus")
+        return "calcul dans un processus séparé"
+    etape("processus de calcul", processus)
+
     def figure():
         (na, a), (nb, b) = sequences[:2]
         fenetre.figure.clear()

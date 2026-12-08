@@ -14,6 +14,8 @@ from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.chemins import icone_application
+from core.limites import CELLULES_DOTPLOT
+from core.processus import executer
 from core.version import NOM
 from core.ncbi import telecharger_fasta
 from core.sequences import complement_inverse
@@ -29,13 +31,12 @@ from gui.outils import OutilsMixin
 from gui.travailleur import Travailleur
 from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as parametres
 from gui.depot import repartir
-from gui.dialogues import message, montrer_onglet
+from gui.dialogues import message, montrer_onglet, taille_acceptee
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.theme import CHOIX, appliquer_theme, police_mono
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
-MAX_CASES = 25_000_000  # garde-fou mémoire (~75 Mo)
 ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
            "Dépose ici un ou deux fichiers FASTA, ou passe par Fichier > Charger\n"
            "(Ctrl+O / Ctrl+Shift+O) ou un téléchargement NCBI ;\n"
@@ -508,7 +509,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
 
     def tracer(self):
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
-        if len(a) * len(b) > MAX_CASES:
+        if len(a) * len(b) > CELLULES_DOTPLOT:
             QMessageBox.warning(self, "Trop grand",
                                 "Séquences trop longues pour un dotplot complet.")
             return
@@ -541,9 +542,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
 
     def lancer_alignement(self):
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
-        if len(a) * len(b) > MAX_CASES:
-            QMessageBox.warning(self, "Trop grand",
-                                "Séquences trop longues pour cet alignement.")
+        if not taille_acceptee(self, len(a), len(b)):
             return
         mode = self.mode.currentText()
         self.mode_calcule = mode
@@ -558,8 +557,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
                                 f"gap {p['ouverture']}/{p['extension']}")
         self._contexte_calcul = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b,
                                  "seq_b": b.upper(), "mode": mode, "bareme": self.info_bareme}
-        self.lancer(f"Alignement {mode} de {id_a} vs {id_b}", aligner_complet,
-                    self._afficher_alignement, a.upper(), b.upper(), *args)
+        self.lancer(f"Alignement {mode} de {id_a} vs {id_b}", executer,
+                    self._afficher_alignement, len(a) * len(b), aligner_complet,
+                    a.upper(), b.upper(), *args)
 
     def _afficher_alignement(self, resultat):
         score, la, lb, (da, fa), (db, fb) = resultat

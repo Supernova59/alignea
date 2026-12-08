@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from core.limites import evaluer
 from gui.reglages import memoriser_geometrie, restaurer_geometrie
 
 DRAPEAUX_FENETRE = (Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint
@@ -97,6 +98,23 @@ def message(parent, titre, texte, icone=QMessageBox.Information):
     boite.setAttribute(Qt.WA_DeleteOnClose)
     boite.open()
     return boite
+
+
+def taille_acceptee(parent, longueur_a, longueur_b):
+    """Estime n × m avant d'aligner : True si on peut y aller (taille raisonnable ou
+    confirmée), False si c'est refusé par core.limites ou par l'utilisateur."""
+    verdict, texte = evaluer(longueur_a, longueur_b)
+    if verdict == "refuser":
+        avertir(parent, "Trop grand", texte)
+        return False
+    if verdict == "avertir":
+        boite = QMessageBox(QMessageBox.Question, "Grand alignement", texte,
+                            QMessageBox.Cancel, parent)
+        boite.setWindowModality(Qt.WindowModal)
+        continuer = boite.addButton("Aligner quand même", QMessageBox.AcceptRole)
+        boite.exec()
+        return boite.clickedButton() is continuer
+    return True
 
 
 def avertir(parent, titre, texte):
