@@ -1,0 +1,53 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # échoue tout de suite si le tag et core/version.py ne concordent pas
+      - name: Notes de version (CHANGELOG.md)
+        run: python .github/notes_version.py $env:TAG notes.md
+
+      - name: Tests
+        run: |
+          python -m pip install biopython numpy pytest
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pytest -q
+
+      - name: Construction et auto-vérification
+        run: ./build_windows.ps1 -Python python
+
+      - name: Zip et SHA-256
+        run: |
+          $zip = "Alignea-windows-$env:TAG.zip"
+          Compress-Archive -Path dist\Alignea -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash  $zip`n")
+          Write-Host "$hash  $zip"
+
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "Alignea-windows-$env:TAG.zip"
+          $options = @()
+          # préversion : a, b ou rc après le v (v0.2.0a1, v0.2.0-beta, v0.1.2-rc1)
+          if ($env:TAG.Substring(1) -match 'a|b|rc') { $options += '--prerelease' }
+          gh release create $env:TAG $zip "$zip.sha256" --verify-tag --title "Alignea $env:TAG" --notes-file notes.md @options

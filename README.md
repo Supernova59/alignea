@@ -1,5 +1,7 @@
 # Alignea
 
+[![CI](https://github.com/Supernova59/bioapp/actions/workflows/ci.yml/badge.svg)](https://github.com/Supernova59/bioapp/actions/workflows/ci.yml)
+
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
 ## Fonctions

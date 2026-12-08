@@ -20,6 +20,9 @@ Get-FileHash .\Seqora-windows-v0.1.1.zip -Algorithm SHA256
 |---|---|
 | `Seqora-windows-v0.1.1.zip` | `83F1BB06E62444FEFDDAE12AFBC28E26AF894B6C6E8B06808A2DE2B516138FAA` |
 
+À partir de la v0.1.2, l'empreinte est publiée avec la release, dans le fichier `.sha256` joint
+au zip.
+
 Les deux valeurs doivent être identiques (la casse ne compte pas). Sinon, ne lance pas
 l'application et télécharge-la de nouveau depuis la page Releases.
 
