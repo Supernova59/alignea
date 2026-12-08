@@ -11,10 +11,10 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
+          python-version: "3.11"
       # les tests n'importent ni PySide6 ni matplotlib (voir docs/decisions.md)
       - run: pip install -r requirements-test.txt
       - run: python -m pytest -v

@@ -5,6 +5,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-08
+
 ### Ajouté
 - Tests de justesse : alignements comparés à Biopython et à un algorithme de Gotoh indépendant.
 - Intégration continue et publication automatique du zip Windows sur tag, avec son SHA-256.
@@ -56,6 +58,7 @@ Première version publiée, sous le nom Seqora.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 
-[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Supernova59/alignea/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Supernova59/alignea/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Supernova59/alignea/releases/tag/v0.1.0
