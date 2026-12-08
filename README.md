@@ -1,6 +1,6 @@
 # Alignea
 
-[![CI](https://github.com/Supernova59/bioapp/actions/workflows/ci.yml/badge.svg)](https://github.com/Supernova59/bioapp/actions/workflows/ci.yml)
+[![CI](https://github.com/Supernova59/alignea/actions/workflows/ci.yml/badge.svg)](https://github.com/Supernova59/alignea/actions/workflows/ci.yml)
 
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
@@ -27,7 +27,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 | ![Matrice de programmation dynamique](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
 
 ## Télécharger (Windows)
-Zip prêt à l'emploi sur la page [Releases](https://github.com/Supernova59/bioapp/releases) :
+Zip prêt à l'emploi sur la page [Releases](https://github.com/Supernova59/alignea/releases) :
 le décompresser, puis lancer `Alignea.exe` (`Seqora.exe` jusqu'à la v0.1.1, avant le changement de nom). L'exécutable n'étant pas signé, Windows SmartScreen
 peut l'arrêter : « Informations complémentaires », puis « Exécuter quand même ». Vérifier
 d'abord l'empreinte SHA-256 du zip ([docs/windows.md](docs/windows.md#vérifier-le-téléchargement)).

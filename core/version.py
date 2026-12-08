@@ -3,7 +3,7 @@
 NOM = "Alignea"
 VERSION = "0.1.2"
 LICENCE = "GPL-3.0-or-later"
-DEPOT = "https://github.com/Supernova59/bioapp"
+DEPOT = "https://github.com/Supernova59/alignea"
 
 AVERTISSEMENTS = (
     "Outil pédagogique et exploratoire, pas un outil de diagnostic.",

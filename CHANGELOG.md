@@ -56,6 +56,6 @@ Première version publiée, sous le nom Seqora.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 
-[Unreleased]: https://github.com/Supernova59/bioapp/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/Supernova59/bioapp/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/Supernova59/bioapp/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Supernova59/alignea/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Supernova59/alignea/releases/tag/v0.1.0
