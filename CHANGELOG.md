@@ -12,14 +12,15 @@ versions : [SemVer](https://semver.org/lang/fr/).
   exact toujours indiqué).
 - Mode exercice à trois niveaux, avec numéro d'exercice reproductible : matrice, chemin, score et alignement.
   Les erreurs de calcul sont distinguées des erreurs reportées ; indices progressifs, solution à la demande, bilan.
-- Comparaison A/B/C : onglet « Régions communes » (aux trois, ou à deux seulement), positions exactes, carte,
-  export CSV et figure.
+- Comparaison A/B/C : onglet « Régions communes » (aux trois, ou à deux avec un segment absent de la
+  troisième), positions exactes, chevauchements expliqués, carte, export CSV et figure.
 - Rapport HTML : matrice expliquée ou exercice, et régions communes. Les sessions gardent l'exercice en cours.
 - README en anglais.
 
 ### Modifié
 - La matrice se met à jour dès qu'une séquence ou le barème change (plus de bouton « Calculer »).
-- PySide6 6.12.1.
+- Matrice BLOSUM automatique : celle dont l'indice est le plus proche du % d'identité (70 % donne BLOSUM62, 50 %
+  BLOSUM45), au lieu de seuils à 45 et 70 %.
 - Tests automatiques de l'interface, et construction de l'exe Windows à chaque proposition de modification.
 
 ### Corrigé

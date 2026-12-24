@@ -5,8 +5,8 @@ import random
 import pytest
 
 from core.rapport import vers_csv
-from core.regions import (CATEGORIES, CLES, couverture, fusionner, longueur_par_defaut, positions,
-                          regions_communes, table_regions, texte_positions)
+from core.regions import (CATEGORIES, CLES, chevauchement, couverture, des_trois, fusionner, longueur_par_defaut,
+                          positions, regions_communes, remarque, table_regions, texte_positions)
 
 
 def resume(regions):
@@ -113,8 +113,29 @@ def test_positions_couverture_export():
     # en A : GGGGG (5) ; 1–9 et 7–15 couvrent les 15 positions
     assert couverture(regions, "A") == (5, 15) and couverture(regions, "C") == (5, 0)
     csv = vers_csv(*table_regions(regions, {"A": "x", "B": "y", "C": "z"})).splitlines()
-    assert csv[1] == "trois,x + y + z,5,6-10,6-10,3-7,GGGGG"
-    assert csv[2] == "deux seulement,x + y,9,1-9,1-9,,TTTTTGGGG"
+    assert csv[1] == '"A, B et C",x + y + z,5,6-10,6-10,3-7,GGGGG,'
+    assert csv[2] == ('"A et B, segment absent de C",x + y,9,1-9,1-9,,TTTTTGGGG,'
+                      'Positions 6–9 en A et 6–9 en B : aussi '
+                      'dans une région commune aux trois. Seul le segment entier est absent de C.')
+
+
+def test_position_dans_les_deux_sortes_de_regions():
+    a = "TTTTTGGGGGCCCCC"
+    regions = regions_communes(a, a, "AAGGGGGAA", 5)
+    trois = des_trois(regions)
+    assert trois == {"A": [(6, 10)], "B": [(6, 10)], "C": [(3, 7)]}
+    assert remarque(regions[0], trois) == ""
+    assert "Positions 7–10 en A et 7–10 en B" in remarque(regions[2], trois)
+    assert ": A 6–10, B 6–10." in chevauchement(regions)
+    # mots de 5 de x aussi dans C : AAACC (1), AACCC (2), GGGTT (7), GGTTT (8) ; donc deux régions des trois,
+    # 1–6 et 7–12. Les mots 3 à 6 n'y sont pas : région 3–10, dont toutes les positions sont dans l'une ou l'autre
+    x = "AAACCCGGGTTT"
+    regions = regions_communes(x, x, "GGGTTTAAACCC", 5)
+    paire = [r for r in regions if r["categorie"] == "AB"]
+    assert [r["mot"] for r in paire] == ["ACCCGGGT"] and "ACCCGGGT" not in "GGGTTTAAACCC"
+    assert "3–10 en A et 3–10 en B" in remarque(paire[0], des_trois(regions))
+    # aucune région des trois : rien à signaler
+    assert chevauchement(regions_communes("ACGTT", "ACGTT", "CCCCC", 5)) == ""
 
 
 def test_beaucoup_de_positions():

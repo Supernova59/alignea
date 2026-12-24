@@ -140,7 +140,8 @@ def test_section_regions():
     a = "TTTTTGGGGGCCCCC"                       # cas construit à la main dans test_regions.py
     regions = regions_communes(a, a, "AAGGGGGAA", 5)
     texte = _texte(section_regions(regions, {"A": "x<y", "B": "b", "C": "c"}, 5))
-    assert "A + B + C 5 6–10 6–10 3–7 GGGGG" in texte and "A + B seulement 9 1–9 1–9 — TTTTTGGGG" in texte
+    assert "A, B et C 5 6–10 6–10 3–7 GGGGG" in texte and "A et B, segment absent de C 9 1–9 1–9 — TTTTTGGGG" in texte
+    assert "A 6–10, B 6–10" in texte and "pas une contradiction" in texte
     assert "x<y" in texte and "au moins 5 lettres" in texte
     assert "2 autres régions" in _texte(section_regions(regions, dict(A="a", B="b", C="c"), 5, maximum=1))
     assert "Aucune région" in section_regions([], dict(A="a", B="b", C="c"), 5)

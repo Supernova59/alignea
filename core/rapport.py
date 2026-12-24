@@ -10,7 +10,7 @@ from core.comparaison import pourcentage_identite
 from core.export import milieu_alignement
 from core import pedagogie as pg
 from core.msa import texte_alignement
-from core.regions import CLES, EXPLICATION, texte_positions
+from core.regions import CLES, EXPLICATION, NOMS, chevauchement, texte_positions
 from core.version import DEPOT, NOM, VERSION
 
 
@@ -186,12 +186,13 @@ def section_exercice(e):
 def section_regions(regions, identifiants, longueur_min, maximum=200):
     """Critère et positions des régions communes de core.regions.regions_communes."""
     entetes = ["Commune à", "Longueur", *(f"Positions en {k}" for k in CLES), "Segment"]
-    lignes = [[" + ".join(r["categorie"]) + ("" if r["categorie"] == "ABC" else " seulement"), r["longueur"],
+    lignes = [[NOMS[r["categorie"]], r["longueur"],
                *(texte_positions(r["positions"][k]) for k in CLES), r["mot"]] for r in regions[:maximum]]
     return "\n".join([
         "<h2>Régions communes</h2>",
         "<p>" + " ; ".join(f"{k} : {escape(identifiants[k])}" for k in CLES) + "</p>",
         "<p>" + escape(EXPLICATION.format(n=longueur_min)).replace("\n", "<br>") + "</p>",
+        f"<p>{escape(chevauchement(regions))}</p>" if chevauchement(regions) else "",
         '<div style="overflow-x:auto"><table><tr>' + "".join(f"<th>{h}</th>" for h in entetes) + "</tr>"
         + "".join("<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in x) + "</tr>" for x in lignes)
         + "</table></div>" if lignes else "<p>Aucune région commune de cette longueur.</p>",

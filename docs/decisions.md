@@ -28,6 +28,12 @@
 - **Régions communes** (`core/regions.py`) : mots identiques d'au moins L lettres, et non un alignement multiple.
   Le critère s'explique en deux phrases, traite les trois séquences de la même façon et ne dépend d'aucun
   programme externe. Sa limite est affichée : une seule différence coupe une région en deux.
+  Une position peut être dans une région des trois et dans une région de deux séquences : on l'explique (libellé
+  « A et B, segment absent de C », positions concernées, remarque dans le CSV) au lieu de masquer le chevauchement.
+- **Choix de la matrice BLOSUM** : indice le plus proche du % d'identité, la règle du cours ; à égale distance (53,5
+  et 71 %), BLOSUM62, la matrice du premier alignement.
+- **Tests** : `test_cours_pdf.py` contient les valeurs lues dans le cours, avec la page ; `test_cours.py` des cas de
+  TP dont les valeurs sont calculées, présentés comme tels.
 - **Sessions** : le format reste 1. Les nouvelles clés sont dans `parametres`, où les anciennes versions ignorent
   ce qu'elles ne connaissent pas ; les sessions s'ouvrent donc dans les deux sens.
 - **Rapport** : une section n'est jointe au rapport principal que si elle porte sur les mêmes séquences A et B. En

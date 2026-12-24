@@ -34,7 +34,10 @@ def test_tableau_des_positions(trio):
         [NOMS["ABC"], "5", "6–10", "6–10", "3–7", "GGGGG"],
         [NOMS["AB"], "9", "1–9", "1–9", "—", "TTTTTGGGG"],
         [NOMS["AB"], "9", "7–15", "7–15", "—", "GGGGCCCCC"]]
-    assert "1 région(s) commune(s) aux trois, 2 commune(s) à deux" in trio.page_regions.resume.text()
+    assert "1 région(s) commune(s) aux trois, 2 à deux séquences" in trio.page_regions.resume.text()
+    assert "A 6–10, B 6–10" in trio.page_regions.resume.text()
+    assert "Positions 6–9 en A" in trio.page_regions.table.item(1, 0).toolTip()
+    assert NOMS["AB"] == "A et B, segment absent de C"
     assert "5 lettres" in trio.page_regions.explication.text()
 
 
@@ -69,4 +72,4 @@ def test_export_csv(trio, tmp_path, monkeypatch):
     trio.page_regions.btn_csv.click()
     with open(sortie, encoding="utf-8", newline="") as f:
         r = list(csv.reader(f))
-    assert r[1] == ["trois", "sa + sb + sc", "5", "6-10", "6-10", "3-7", "GGGGG"] and len(r) == 4
+    assert r[1] == ["A, B et C", "sa + sb + sc", "5", "6-10", "6-10", "3-7", "GGGGG", ""] and len(r) == 4

@@ -8,14 +8,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButt
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core.processus import executer
-from core.regions import (CATEGORIES, CLES, EXPLICATION, couverture, fusionner, longueur_par_defaut, regions_communes,
-                          table_regions, texte_positions)
+from core.regions import (CATEGORIES, CLES, EXPLICATION, NOMS, chevauchement, couverture, des_trois, fusionner,
+                          longueur_par_defaut, regions_communes, remarque, table_regions, texte_positions)
 from gui.exports import exporter_csv, exporter_figure
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
 LIGNES_MAX, CARTE_MAX = 500, 150        # au-delà : illisible, et lent à dessiner
-NOMS = {"ABC": "A, B et C", "AB": "A et B seulement", "AC": "A et C seulement", "BC": "B et C seulement"}
 # hachures différentes : lisible sans distinguer les couleurs, ou imprimé en noir et blanc
 STYLES = {"ABC": ("#0b5d3b", ""), "AB": ("#7fb5e6", "////"), "AC": ("#f0c05a", "...."), "BC": ("#dd9cc4", "xxxx")}
 
@@ -51,7 +50,7 @@ def tracer_regions(figure, regions, longueurs, noms, choisie=None):
     if presentes:
         ax.legend(handles=[Patch(facecolor=STYLES[c][0], hatch=STYLES[c][1], edgecolor="#2b2b2b", linewidth=0.3,
                                  label=NOMS[c]) for c in presentes],
-                  loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, frameon=False, fontsize=8)
+                  loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2, frameon=False, fontsize=8)
 
 
 class PageRegions(QWidget):
@@ -150,7 +149,8 @@ class PageRegions(QWidget):
             return
         self.regions = regions
         trois = sum(r["categorie"] == "ABC" for r in regions)
-        phrases = [f"{trois} région(s) commune(s) aux trois, {len(regions) - trois} commune(s) à deux seulement."]
+        phrases = [f"{trois} région(s) commune(s) aux trois, {len(regions) - trois} à deux séquences "
+                   "(segment absent de la troisième)."]
         if regions:
             phrases.append("Part couverte par les régions communes aux trois : " + ", ".join(
                 f"{cle} {100 * couverture(regions, cle)[0] / len(s):.0f} %"
@@ -161,7 +161,8 @@ class PageRegions(QWidget):
             phrases.append(f"La carte ne montre que les {CARTE_MAX} plus longues.")
         if len(regions) > LIGNES_MAX:
             phrases.append(f"Le tableau montre les {LIGNES_MAX} premières ; le CSV les contient toutes.")
-        self.resume.setText(" ".join(phrases))
+        self.resume.setText("\n".join(x for x in (" ".join(phrases), chevauchement(regions)) if x))
+        positions_trois = des_trois(regions)
         self.table.blockSignals(True)
         self.table.clearContents()
         self.table.setRowCount(min(len(regions), LIGNES_MAX))
@@ -170,6 +171,7 @@ class PageRegions(QWidget):
                        *(texte_positions(r["positions"][k]) for k in CLES), r["mot"]]
             for j, v in enumerate(valeurs):
                 item = QTableWidgetItem(v)
+                item.setToolTip(remarque(r, positions_trois))
                 if j == 1:
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 if j == 5:
