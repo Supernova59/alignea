@@ -2,15 +2,16 @@
 Sans dépendance à Qt : les valeurs attendues sont aussi vérifiées par pytest."""
 
 BAREME_DEFAUT = {"match": 1, "mismatch": -1, "ouverture": -2, "extension": -1}
-BAREME_COURS = {"match": 5, "mismatch": -4, "ouverture": -10, "extension": -0.5}
+# barème des cas de TP : scores calculés et vérifiés par Biopython, absents des PDF du cours
+BAREME_TP = {"match": 5, "mismatch": -4, "ouverture": -10, "extension": -0.5}
 
 TRX_HP = "MSHYIELTEENFESTIKKGVALVDFWAPWCGPCKMLSPVIDELASEYEGKAKICKVNTDEQEELSAKFGIRSIPTLLFTKDGEVVHQLVGVQTKVALKEQLNKLLG"
 TRX_SA = "MAIVKVTDADFDSKVESGVQLVDFWATWCGPCKMIAPVLEELAADYEGKADILKLDVDENPSTAAKYEVMSIPTLIVFKDGQPVDKVVGFQPKENLAEVLDKHL"
 
 SCENARIOS = [
-    {"titre": "1. Alignement manuel du cours (semi-global)",
+    {"titre": "1. Cas de TP : alignement semi-global",
      "A": ("m1", "AAGTCATTCGCACATCG"), "B": ("m2", "AACACATCG"),
-     "params": BAREME_COURS, "mode": "semi-global", "action": "aligner", "score": 31.5,
+     "params": BAREME_TP, "mode": "semi-global", "action": "aligner", "score": 31.5,
      "attendu": "Score 31.5. Sous AAGTCATTCGCACATCG, l'autre ligne doit être AA--------CACATCG "
                 "(un grand gap, les 7 dernières bases alignées)."},
     {"titre": "2. Local : seule la région commune compte",
@@ -29,7 +30,7 @@ SCENARIOS = [
      "params": BAREME_DEFAUT, "mode": "semi-global", "action": "aligner", "score": 8.0,
      "attendu": "Score 8.0 ; la séquence courte est alignée avec des gaps sans coût aux deux "
                 "bouts : ---ACGTACGT---. En global, le même couple donne 0.0."},
-    {"titre": "5. Protéines : thioredoxines (BLOSUM62)",
+    {"titre": "5. Cas de TP : thioredoxines, protéines (BLOSUM62)",
      "A": ("trx_hp", TRX_HP), "B": ("trx_sa", TRX_SA),
      "params": BAREME_DEFAUT, "mode": "local", "action": "aligner", "score": 290.0,
      "attendu": "Ligne « protéines : BLOSUM62, gap -10/-1 », score 290.0, identité 52/101."},

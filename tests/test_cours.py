@@ -1,4 +1,5 @@
-"""Cas tirés des TP du cours « Sequence comparison » (valeurs vérifiées à la main ou par Biopython)."""
+"""Cas de TP, valeurs calculées : vérifiées à la main ou par Biopython, elles ne figurent pas dans les PDF
+du cours. Les valeurs du cours sont dans test_cours_pdf.py et test_cours2.py."""
 from core.alignement import aligner_complet
 from core.comparaison import comparer
 from core.sequences import complement_inverse

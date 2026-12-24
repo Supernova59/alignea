@@ -11,7 +11,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Dotplot (fenêtre réglable, option complément inverse)
 - Alignement de deux séquences : global, semi-global, local ; ADN (barème modifiable) et protéines (BLOSUM62)
 - Comparaison de trois séquences (A/B/C) avec résumé et dotplots par paire
-- Régions communes à trois séquences, ou à deux seulement : positions exactes, carte, export CSV
+- Régions communes à trois séquences, ou à deux (segment absent de la troisième) : positions exactes, carte, export CSV
 - Programmation dynamique pas à pas (global, semi-global, local) : chaque calcul est expliqué, l'alignement
   se reconstruit sous tes yeux, et tous les chemins optimaux sont consultables
 - Mode exercice à trois niveaux : tu remplis la matrice, traces le chemin et donnes l'alignement. Alignea
@@ -88,7 +88,7 @@ une réponse de plus de 2 000 caractères est tronquée et envoyée en entier en
     python -m pytest tests_gui     # interface, sans écran
 
 ## Exemples
-Le dossier `exemples/` contient des FASTA pour tester : alignement manuel du cours (`m1`, `m2`),
+Le dossier `exemples/` contient des FASTA pour tester : cas de TP, alignement semi-global (`m1`, `m2`),
 thioredoxines (`trx_hp`, `trx_sa`, `trx2`), ORF (`orf`), région hydrophobe (`tm`), trio (`t1`, `t2`, `t3`).
 
 ## Donner son avis
