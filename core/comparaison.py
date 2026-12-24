@@ -39,7 +39,7 @@ def comparer(sequences, mode="global", matrice_auto=False, **bareme):
             nouvelle = choisir_matrice(ident)
             if nouvelle != params["matrice"]:
                 params = dict(params, matrice=nouvelle)
-                description = (f"protéines : {nouvelle} (choisie d'après {ident:.0f} % "
+                description = (f"protéines : {nouvelle} (indice le plus proche des {ident:.0f} % "
                                "d'identité), gap -10/-1")
                 score, la, lb, pos_a, pos_b = aligner_complet(a, b, mode, **params)
         similarite = (pourcentage_similarite(la, lb, params["matrice"])

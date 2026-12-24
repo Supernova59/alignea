@@ -41,13 +41,9 @@ def bareme_adn(identite):
 
 
 def choisir_matrice(identite_pct):
-    """Matrice BLOSUM adaptée au % d'identité observé lors d'un premier alignement
-    (BLOSUM62). Seuils indicatifs : >= 70 % -> BLOSUM80 ; 45-70 % -> BLOSUM62 ; sinon BLOSUM45."""
-    if identite_pct >= 70:
-        return "BLOSUM80"
-    if identite_pct >= 45:
-        return "BLOSUM62"
-    return "BLOSUM45"
+    """Matrice BLOSUM dont l'indice est le plus proche du % d'identité observé lors d'un premier
+    alignement en BLOSUM62 (à égale distance, à 53,5 et 71 %, on garde BLOSUM62)."""
+    return min(MATRICES, key=lambda m: (abs(int(m[6:]) - identite_pct), m != "BLOSUM62"))
 
 
 def pourcentage_similarite(ligne_a, ligne_b, matrice="BLOSUM62"):

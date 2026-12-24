@@ -56,8 +56,12 @@ def test_bareme_adn_log_odds_du_cours():
 
 
 def test_choisir_matrice():
+    """Cours, PDF 03 (Scoring matrices), p. 20 : la matrice dont l'indice est le plus proche du % d'identité."""
     assert [choisir_matrice(x) for x in (95, 70, 55, 30)] == [
-        "BLOSUM80", "BLOSUM80", "BLOSUM62", "BLOSUM45"]
+        "BLOSUM80", "BLOSUM62", "BLOSUM62", "BLOSUM45"]
+    # milieux : (45 + 62) / 2 = 53,5 et (62 + 80) / 2 = 71 ; à égale distance, BLOSUM62 (choix de l'appli)
+    assert [choisir_matrice(x) for x in (0, 53, 53.5, 54, 71, 71.5, 100)] == [
+        "BLOSUM45", "BLOSUM45", "BLOSUM62", "BLOSUM62", "BLOSUM62", "BLOSUM80", "BLOSUM80"]
 
 
 def test_similarite():
@@ -67,6 +71,7 @@ def test_similarite():
 
 
 def test_comparer_matrice_auto():
+    """Cas de TP, valeurs calculées (absentes des PDF du cours)."""
     seqs = {"p1": "HEAGAWGHEE", "p2": "PAWHEAE"}
     defaut = comparer(seqs, mode="local")[0]
     auto = comparer(seqs, mode="local", matrice_auto=True)[0]

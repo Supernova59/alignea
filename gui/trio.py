@@ -62,10 +62,11 @@ class DialogueTrio(FenetreOutil):
         self.label_c = QLabel(RIEN_EN_C)
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
-        self.chk_auto = QCheckBox("Matrice BLOSUM automatique (80/62/45 selon l'identité) "
-                                  "pour les protéines")
-        self.chk_auto.setToolTip("Premier alignement en BLOSUM62, puis réalignement avec "
-                                 "BLOSUM80 (≥ 70 %), BLOSUM62 (45–70 %) ou BLOSUM45 (< 45 %).")
+        self.chk_auto = QCheckBox("Matrice BLOSUM automatique (80, 62 ou 45 : la plus proche du "
+                                  "% d'identité) pour les protéines")
+        self.chk_auto.setToolTip("Premier alignement en BLOSUM62, puis réalignement avec la matrice dont l'indice "
+                                 "est le plus proche du % d'identité obtenu :\nBLOSUM45 au-dessous de 53,5 %, "
+                                 "BLOSUM62 de 53,5 à 71 %, BLOSUM80 au-dessus.")
         self.btn_go = QPushButton("Comparer")
         self.btn_go.clicked.connect(self.comparer)
         for w in (btn_c, self.label_c):
