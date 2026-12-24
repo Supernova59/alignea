@@ -5,8 +5,8 @@ import random
 import pytest
 
 from core.pedagogie import (DIAGONALE, FAUX, GAUCHE, HAUT, JUSTE, LONGUEUR_MAX, REPORT, ZERO,
-                            Probleme, candidats, corriger, diagnostiquer, etapes_traceback,
-                            exercice_aleatoire, expliquer_case, indice, nettoyer, origines,
+                            Probleme, candidats, corriger, diagnostiquer, est_remplie, etapes_remplissage,
+                            etapes_traceback, exercice_aleatoire, expliquer_case, indice, nettoyer, origines,
                             verifier_sequences)
 
 #        –   A   G
@@ -137,3 +137,50 @@ def test_exercice_aleatoire():
     for graine in range(50):
         a, b = exercice_aleatoire(random.Random(graine))
         assert len(a) == 5 and len(b) == 4 and set(a + b) <= set("ACGT")
+
+
+# ------------------------------------------------ semi-global, remplissage, choix du chemin
+SEMI = Probleme("ACG", "CG", "semi-global")      # matrice posée à la main dans test_pd.py
+
+
+def test_traceback_semi_global():
+    etapes = etapes_traceback(SEMI)
+    assert [(e["case"], e["ligne_a"], e["ligne_b"]) for e in etapes] == [
+        ((2, 3), "", ""), ((1, 2), "G", "G"), ((0, 1), "ACG", "-CG")]
+    assert "dernière ligne" in etapes[0]["texte"]
+    assert "(A, séquence A) sont en face de gaps gratuits" in etapes[-1]["texte"]
+    # TTACG / ACGCC : la fin de B (CC) dépasse, elle est affichée dès le départ
+    depart = etapes_traceback(Probleme("TTACG", "ACGCC", "semi-global"))[0]
+    assert (depart["ligne_a"], depart["ligne_b"]) == ("--", "CC") and "(CC, séquence B)" in depart["texte"]
+
+
+def test_traceback_suit_le_chemin_choisi():
+    for k, p in enumerate(_problemes()):
+        p = Probleme(p.a, p.b, ("global", "semi-global", "local")[k % 3], p.match, p.mismatch, p.indel)
+        for chemin in p.chemins_optimaux(20).liste:
+            etapes = etapes_traceback(p, chemin)
+            assert [e["case"] for e in etapes] == chemin[::-1]
+            assert (etapes[-1]["ligne_a"], etapes[-1]["ligne_b"]) == p.alignement(chemin)
+            for avant, e in zip(etapes, etapes[1:]):
+                assert e["case"] in e["retenues"] and set(e["retenues"]) <= set(e["sources"])
+                assert e["ligne_a"].endswith(avant["ligne_a"])
+
+
+def test_remplissage_pas_a_pas():
+    etapes = etapes_remplissage(GLOBAL)
+    # première ligne, première colonne, puis les 4 cases intérieures
+    assert [e["case"] for e in etapes[2:]] == [(1, 1), (1, 2), (2, 1), (2, 2)]
+    remplies = [sum(est_remplie(e, i, j) for i in range(3) for j in range(3)) for e in etapes]
+    assert remplies == [3, 5, 6, 7, 8, 9]
+    assert "se cumule" in etapes[0]["texte"]
+    assert etapes[3]["sources"] == [(0, 1), (0, 2), (1, 1)] and etapes[3]["retenues"] == [(1, 1)]
+    assert "gratuits" in etapes_remplissage(SEMI)[0]["texte"]
+    assert "n'importe où" in etapes_remplissage(LOCAL)[0]["texte"]
+    assert all(est_remplie(etapes_traceback(GLOBAL)[0], i, j) for i in range(3) for j in range(3))
+
+
+def test_bords_en_semi_global():
+    valeurs = {(0, 2): -2}
+    assert corriger(SEMI, valeurs) == {(0, 2): FAUX}
+    assert "comme en global. En semi-global" in diagnostiquer(SEMI, 0, 2, valeurs)
+    assert "gratuits" in indice(SEMI, 0, 2, {}) and "gratuits" in expliquer_case(SEMI, 2, 0)

@@ -1,14 +1,10 @@
-"""Mode pédagogique de la programmation dynamique : d'où vient chaque case, retour arrière
-(traceback) commenté, correction d'une matrice remplie à la main. Logique pure, sans Qt.
-
-Convention de core.pd : colonnes = séquence A, lignes = séquence B, cases (ligne, colonne)."""
+"""Mode pédagogique de la programmation dynamique : d'où vient chaque case, remplissage et
+retour arrière (traceback) commentés pas à pas, correction d'une matrice remplie à la main.
+Logique pure, sans Qt. Le calcul lui-même est dans core/pd.py (mêmes conventions)."""
 import random
-from dataclasses import dataclass
-from functools import cached_property
 
-from core.pd import matrice_pd
+from core.pd import DIAGONALE, GAUCHE, GLOBAL, HAUT, LOCAL, PAS, SEMI, ZERO, Probleme
 
-DIAGONALE, HAUT, GAUCHE, ZERO = "diagonale", "haut", "gauche", "zéro"
 PAR = {DIAGONALE: "la diagonale", HAUT: "le haut", GAUCHE: "la gauche"}
 JUSTE, FAUX, REPORT = "juste", "faux", "report"
 LONGUEUR_MAX = 40            # au-delà, la matrice devient illisible
@@ -42,35 +38,6 @@ def exercice_aleatoire(hasard=None, longueur=5):
     return "".join(a), "".join(b)
 
 
-@dataclass(frozen=True)
-class Probleme:
-    a: str
-    b: str
-    mode: str = "global"
-    match: int = 1
-    mismatch: int = -1
-    indel: int = -1
-
-    @cached_property
-    def resultat(self):
-        return matrice_pd(self.a, self.b, self.mode, self.match, self.mismatch, self.indel)
-
-    @property
-    def matrice(self):
-        return self.resultat["matrice"]
-
-    def cases(self):
-        """Cases à remplir, dans l'ordre de lecture ; (0, 0) est toujours donnée."""
-        return [(i, j) for i in range(len(self.b) + 1) for j in range(len(self.a) + 1) if i or j]
-
-    def lettres(self, i, j):
-        return self.a[j - 1], self.b[i - 1]
-
-    def substitution(self, i, j):
-        a, b = self.lettres(i, j)
-        return self.match if a == b else self.mismatch
-
-
 def signe(n):
     return f"+ {n}" if n >= 0 else f"− {-n}"
 
@@ -92,31 +59,11 @@ def nom_case(p, i, j):
 
 
 def candidats(p, i, j, valeurs=None):
-    """{déplacement: (valeur de la case de départ, coût ajouté, total)} pour la case (i, j).
-    `valeurs` : cases remplies par l'étudiant, préférées à la vraie matrice."""
-    def lire(case):
-        return (valeurs or {}).get(case, p.matrice[case[0]][case[1]])
-    c = {}
-    if p.mode == "local" and not (i and j):
-        return {ZERO: (0, 0, 0)}
-    if i and j:
-        d, s = lire((i - 1, j - 1)), p.substitution(i, j)
-        c[DIAGONALE] = (d, s, d + s)
-    if i:
-        h = lire((i - 1, j))
-        c[HAUT] = (h, p.indel, h + p.indel)
-    if j:
-        g = lire((i, j - 1))
-        c[GAUCHE] = (g, p.indel, g + p.indel)
-    if p.mode == "local" or not c:
-        c[ZERO] = (0, 0, 0)
-    return c
+    return p.candidats(i, j, valeurs)
 
 
 def origines(p, i, j):
-    """Déplacements qui donnent la valeur de la case (plusieurs en cas d'égalité)."""
-    c = candidats(p, i, j)
-    return [d for d, (_, _, total) in c.items() if total == p.matrice[i][j]]
+    return p.origines(i, j)
 
 
 def calculs(p, i, j, valeurs=None, avec_total=True):
@@ -132,7 +79,7 @@ def calculs(p, i, j, valeurs=None, avec_total=True):
             raison = "indel"
         fin = f" = {nombre(total)}" if avec_total else " = ?"
         lignes.append(f"{d} : {nombre(depart)} {signe(cout)}{fin}   ({raison})")
-    if p.mode == "local" and i and j:
+    if p.mode == LOCAL and i and j:
         lignes.append("plancher : 0   (en local, un score ne descend jamais sous 0)")
     return lignes
 
@@ -144,9 +91,12 @@ def expliquer_case(p, i, j):
     if not i and not j:
         return f"{titre}\nPoint de départ : rien n'est encore aligné, le score vaut 0."
     if not (i and j):
-        if p.mode == "local":
+        if p.mode == LOCAL:
             return (f"{titre}\nInitialisation en local : la première ligne et la première colonne "
                     "valent 0, l'alignement peut commencer n'importe où.")
+        if p.mode == SEMI:
+            return (f"{titre}\nInitialisation en semi-global : la première ligne et la première "
+                    "colonne valent 0, car les gaps placés aux extrémités sont gratuits.")
         k = i or j
         gaps = "1 gap" if k == 1 else f"{k} gaps"
         return (f"{titre}\nInitialisation en global : aligner les {k} premières lettres avec rien "
@@ -158,49 +108,122 @@ def expliquer_case(p, i, j):
     return "\n".join([titre, *calculs(p, i, j), fin])
 
 
-# ------------------------------------------------------------------ retour arrière
-def etapes_traceback(p):
-    """Étapes du retour arrière, de la case de départ à la fin. Chaque étape est un dict :
-    case, ligne_a, ligne_b (alignement déjà reconstruit) et texte."""
-    chemin = p.resultat["chemin"][::-1]
-    i, j = chemin[0]
-    score = p.matrice[i][j]
-    if p.mode == "global":
-        texte = (f"Départ : en global, on part toujours de la dernière case, en bas à droite. "
-                 f"Son score, {nombre(score)}, est celui de l'alignement complet.")
-    elif score == 0:
-        return [{"case": (i, j), "ligne_a": "", "ligne_b": "",
-                 "texte": "Aucune case ne dépasse 0 : ces deux séquences n'ont aucun alignement "
-                          "local de score positif avec ce barème."}]
+# ------------------------------------------------------------------ pas à pas
+# Une étape est un dict : phase, case (la case du moment), sources (cases lues par le calcul),
+# retenues (celles qui donnent le maximum), ligne_a et ligne_b (alignement déjà reconstruit), texte.
+LIGNE, COLONNE, CASE, RETOUR = "première ligne", "première colonne", "case", "retour"
+
+
+def _voisines(p, i, j, deplacements):
+    return [(i - PAS[d][0], j - PAS[d][1]) for d in deplacements if d != ZERO]
+
+
+def _etape(phase, case, texte, sources=(), retenues=(), ligne_a="", ligne_b=""):
+    return {"phase": phase, "case": case, "sources": list(sources), "retenues": list(retenues),
+            "ligne_a": ligne_a, "ligne_b": ligne_b, "texte": texte}
+
+
+def est_remplie(etape, i, j):
+    """La case (i, j) est-elle déjà calculée à cette étape ?"""
+    if etape["phase"] == LIGNE:
+        return i == 0
+    if etape["phase"] == COLONNE:
+        return not (i and j)
+    return etape["phase"] == RETOUR or not (i and j) or (i, j) <= etape["case"]
+
+
+def etapes_remplissage(p):
+    """Première ligne, première colonne, puis chaque case dans l'ordre de lecture."""
+    if p.mode == GLOBAL:
+        regle = (f"chaque lettre placée en face d'un gap coûte {nombre(p.indel)}, et le coût se cumule "
+                 "de case en case")
+    elif p.mode == SEMI:
+        regle = "elle vaut 0 partout, car en semi-global les gaps placés aux extrémités sont gratuits"
     else:
-        texte = f"Départ : en local, on part du plus grand score de la matrice, {nombre(score)}."
-        autres = sum(ligne.count(score) for ligne in p.matrice) - 1
-        if autres:
-            texte += (f" {autres} autre{'s' * (autres > 1)} case{'s' * (autres > 1)} "
-                      f"{'ont' if autres > 1 else 'a'} le même score : on n'en suit qu'une ici.")
-    etapes = [{"case": (i, j), "ligne_a": "", "ligne_b": "", "texte": texte}]
-    la = lb = ""
-    for suivante in chemin[1:]:
-        d = {(1, 1): DIAGONALE, (1, 0): HAUT, (0, 1): GAUCHE}[(i - suivante[0], j - suivante[1])]
-        depart, cout, total = candidats(p, i, j)[d]
+        regle = "elle vaut 0 partout, car en local l'alignement peut commencer n'importe où"
+    etapes = [
+        _etape(LIGNE, (0, 0), "Première ligne (aucune lettre de B n'est encore utilisée) : " + regle + "."),
+        _etape(COLONNE, (0, 0), "Première colonne (aucune lettre de A n'est encore utilisée) : "
+               + regle + ".")]
+    for i, j in p.cases():
+        if i and j:
+            etapes.append(_etape(CASE, (i, j), expliquer_case(p, i, j),
+                                 _voisines(p, i, j, p.candidats(i, j)),
+                                 _voisines(p, i, j, p.origines(i, j))))
+    return etapes
+
+
+def _texte_depart(p, i, j):
+    score = nombre(p.matrice[i][j])
+    if p.mode == GLOBAL:
+        return ("Départ : en global, on part toujours de la dernière case, en bas à droite. "
+                f"Son score, {score}, est celui de l'alignement complet.")
+    if p.mode == LOCAL:
+        texte = f"Départ : en local, on part du plus grand score de la matrice, {score}."
+    else:
+        texte = (f"Départ : en semi-global, on part du plus grand score de la dernière ligne et de la "
+                 f"dernière colonne, {score}.")
+        reste = p.a[j:] or p.b[i:]
+        if reste:
+            texte += (f" Les lettres qui restent après cette case ({reste}, séquence "
+                      f"{'A' if p.a[j:] else 'B'}) sont en face de gaps gratuits.")
+    autres = len(p.departs) - 1
+    if autres:
+        s = "s" * (autres > 1)
+        texte += (f" {autres} autre{s} case{s} {'ont' if autres > 1 else 'a'} le même score : "
+                  "choisis un autre chemin pour partir de là.")
+    return texte
+
+
+def _texte_arrivee(p, i, j):
+    if p.mode == GLOBAL:
+        return " Arrivée en haut à gauche : l'alignement est complet."
+    if p.mode == LOCAL:
+        return " Cette case vaut 0 : l'alignement local s'arrête ici."
+    debut = p.a[:j] or p.b[:i]
+    return " On a atteint le bord : l'alignement est complet." + (
+        f" Les premières lettres ({debut}, séquence {'A' if j else 'B'}) sont en face de gaps gratuits."
+        if debut else "")
+
+
+def etapes_traceback(p, chemin=None):
+    """Étapes du retour arrière le long d'un chemin optimal (par défaut, celui de matrice_pd)."""
+    chemin = chemin or p.resultat["chemin"]
+    i, j = chemin[-1]
+    if p.mode == LOCAL and p.matrice[i][j] == 0:
+        return [_etape(RETOUR, (i, j), "Aucune case ne dépasse 0 : ces deux séquences n'ont aucun "
+                       "alignement local de score positif avec ce barème.")]
+
+    def lignes(k):
+        """Alignement déjà reconstruit : les colonnes de chemin[k:]."""
+        if p.mode == SEMI and k:            # le début libre n'est connu qu'à l'arrivée
+            (i0, j0), (la, lb) = chemin[k], p.alignement(chemin[k:])
+            return la[i0 + j0:], lb[i0 + j0:]
+        return p.alignement(chemin[k:])
+
+    fin = len(chemin) - 1
+    etapes = [_etape(RETOUR, (i, j), _texte_depart(p, i, j), (), (), *lignes(fin))]
+    for k in range(fin - 1, -1, -1):
+        suivante = chemin[k]
+        d = next(nom for nom, pas in PAS.items() if pas == (i - suivante[0], j - suivante[1]))
+        depart, cout, total = p.candidats(i, j)[d]
         x = p.a[j - 1] if d != HAUT else "-"
         y = p.b[i - 1] if d != GAUCHE else "-"
-        la, lb = x + la, y + lb
         fait = {DIAGONALE: f"{x} et {y} sont l'un en face de l'autre "
                            f"({'match' if x == y else 'mismatch'})",
                 HAUT: f"{y} (séquence B) est en face d'un gap dans A",
                 GAUCHE: f"{x} (séquence A) est en face d'un gap dans B"}[d]
         texte = (f"Depuis {nom_case(p, i, j)} : {nombre(total)} = {nombre(depart)} {signe(cout)}, "
-                 f"obtenu par {PAR[d]}. Donc {fait}. On remonte à la case orange.")
-        egaux = [o for o in origines(p, i, j) if o not in (d, ZERO)]
+                 f"obtenu par {PAR[d]}. Donc {fait}. On passe à la case marquée ●.")
+        egaux = [o for o in p.origines(i, j) if o not in (d, ZERO)]
         if egaux:
-            texte += (f" À égalité avec {' et '.join(PAR[o] for o in egaux)} : il existe un autre alignement "
-                      "de même score.")
+            texte += (f" À égalité avec {' et '.join(PAR[o] for o in egaux)} : il existe un autre "
+                      "alignement de même score.")
+        sources = _voisines(p, i, j, p.candidats(i, j))
+        retenues = _voisines(p, i, j, p.origines(i, j))
         i, j = suivante
-        etapes.append({"case": (i, j), "ligne_a": la, "ligne_b": lb, "texte": texte})
-    etapes[-1]["texte"] += (" Arrivée en haut à gauche : l'alignement est complet."
-                            if p.mode == "global" else
-                            " Cette case vaut 0 : l'alignement local s'arrête ici.")
+        etapes.append(_etape(RETOUR, (i, j), texte, sources, retenues, *lignes(k)))
+    etapes[-1]["texte"] += _texte_arrivee(p, i, j)
     return etapes
 
 
@@ -230,9 +253,9 @@ def _voisines_fausses(p, i, j, valeurs):
 def _causes_bord(p, i, j, v):
     k = i or j
     vrai = p.matrice[i][j]
-    if p.mode == "local":
+    if p.mode != GLOBAL:
         if v == k * p.indel:
-            yield ("tu as cumulé les indels comme en global. En local, la première ligne et la "
+            yield (f"tu as cumulé les indels comme en global. En {p.mode}, la première ligne et la "
                    "première colonne valent 0")
         return
     if v == 0:
@@ -250,15 +273,15 @@ def _causes_interieur(p, i, j, v, valeurs):
     d, s, diagonale = c[DIAGONALE]
     sans_plancher = max(t for nom, (_, _, t) in c.items() if nom != ZERO)
     a, b = p.lettres(i, j)
-    if p.mode == "local" and v == sans_plancher:
+    if p.mode == LOCAL and v == sans_plancher:
         yield "tu as oublié le plancher : en local, un score négatif est remplacé par 0"
     for nom, (_, _, total) in c.items():
         if v == total and nom != ZERO:
             yield (f"tu as gardé le calcul par {PAR[nom]} ({nombre(total)}), mais un autre déplacement "
                    "donne plus. On garde toujours le maximum")
-    if v == 0 and p.mode == "global" and attendu < 0:
+    if v == 0 and p.mode != LOCAL and attendu < 0:
         yield "tu as remplacé un score négatif par 0. Ce plancher n'existe qu'en local"
-    if v == 0 and p.mode == "local":
+    if v == 0 and p.mode == LOCAL:
         yield "tu as mis 0, mais au moins un déplacement donne un score positif"
     autre = p.mismatch if a == b else p.match
     if v == max(d + autre, *(t for nom, (_, _, t) in c.items() if nom != DIAGONALE)):
@@ -310,9 +333,12 @@ def indice(p, i, j, valeurs):
     if not i and not j:
         return f"{titre} : elle est donnée, le score de départ vaut 0."
     if not (i and j):
-        if p.mode == "local":
+        if p.mode == LOCAL:
             return (f"{titre} : en local, l'alignement peut commencer n'importe où. "
                     "Commencer plus loin ne coûte donc rien.")
+        if p.mode == SEMI:
+            return (f"{titre} : en semi-global, les gaps placés avant le début d'une séquence sont "
+                    "gratuits.")
         return (f"{titre} : en global, chaque lettre en face d'un gap coûte {nombre(p.indel)}. "
                 "Pars de la case précédente et ajoute ce coût.")
     donnees = {(0, 0): 0, **valeurs}
