@@ -97,6 +97,29 @@ def verifier(fenetre, rapport):
         return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
     etape("dotplot matplotlib (qtagg)", figure)
 
+    def pedagogie():
+        page = fenetre.ouvrir_analyse("pd").page_pd
+        try:
+            page.definir_sequences("AG", "AC")
+            etapes = 0
+            while page.b_suivant.isEnabled():
+                page.b_suivant.click()
+                etapes += 1
+            page.exercer.setChecked(True)
+            page.table.item(0, 1).setText("0")       # erreur volontaire
+            page.b_verifier.click()
+            if "Erreur probable" not in page.texte.toPlainText():
+                raise RuntimeError("erreur non expliquée : " + page.texte.toPlainText())
+            for i, j in page.probleme.cases():
+                page.table.item(i, j).setText(str(page.probleme.matrice[i][j]))
+            page.b_verifier.click()
+            if not page.bilan.text().startswith("Bravo"):
+                raise RuntimeError("matrice juste refusée : " + page.bilan.text())
+            return f"traceback en {etapes} étapes, exercice corrigé"
+        finally:
+            fenetre._cours.close()
+    etape("mode pédagogique", pedagogie)
+
     def xml_securise():
         import defusedxml
         from defusedxml import ElementTree    # noqa: F401
