@@ -1,14 +1,9 @@
-from PySide6.QtGui import QColor, QFontDatabase
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox,
-                               QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                               QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QTabWidget, QVBoxLayout, QWidget)
 
-from core.pd import matrice_pd
 from core.stats import bareme_adn, bits_pour_evalue, evalue, pvalue
-from gui.dialogues import FenetreOutil, avertir, message, unique
-
-LONGUEUR_MAX = 40   # au-delà, la matrice devient illisible
+from gui.dialogues import FenetreOutil, avertir, unique
+from gui.pd import PagePD
 
 
 class DialogueCours(FenetreOutil):
@@ -18,82 +13,16 @@ class DialogueCours(FenetreOutil):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.setWindowTitle("Outils du cours")
-        self.resize(720, 560)
+        self.resize(820, 640)
         self.onglets = onglets = QTabWidget()
-        onglets.addTab(self._onglet_pd(), "Programmation dynamique")
+        self.page_pd = PagePD(fenetre)
+        onglets.addTab(self.page_pd, "Programmation dynamique")
         onglets.addTab(self._onglet_evalue(), "E-value / bit-score")
         onglets.addTab(self._onglet_bareme(), "Barème ADN")
         from gui.sequencage import page_sequencage
         self.page_sequencage = page_sequencage(self)
         onglets.addTab(self.page_sequencage, "Séquençage")
         QVBoxLayout(self).addWidget(onglets)
-
-    # ------------------------------------------------ programmation dynamique
-    def _onglet_pd(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        ligne = QHBoxLayout()
-        self.pd_a, self.pd_b = QLineEdit("ATT"), QLineEdit("TTC")
-        self.pd_a.setPlaceholderText("séquence A (colonnes)")
-        self.pd_b.setPlaceholderText("séquence B (lignes)")
-        self.pd_mode = QComboBox()
-        self.pd_mode.addItems(["global", "local"])
-        self.pd_params = {}
-        for cle, nom, defaut in (("match", "match", 1), ("mismatch", "mismatch", -1),
-                                 ("indel", "indel", -1)):
-            spin = QSpinBox()
-            spin.setRange(-20, 20)
-            spin.setValue(defaut)
-            self.pd_params[cle] = spin
-        bouton = QPushButton("Calculer")
-        bouton.clicked.connect(self.calculer_pd)
-        bouton_ab = QPushButton("Prendre A et B")
-        bouton_ab.clicked.connect(self.prendre_ab)
-        for w in (self.pd_a, self.pd_b, self.pd_mode):
-            ligne.addWidget(w)
-        for cle, spin in self.pd_params.items():
-            ligne.addWidget(QLabel(cle))
-            ligne.addWidget(spin)
-        ligne.addWidget(bouton)
-        ligne.addWidget(bouton_ab)
-        layout.addLayout(ligne)
-        self.pd_table = QTableWidget()
-        self.pd_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        layout.addWidget(self.pd_table, 1)
-        self.pd_sortie = QLabel("")
-        self.pd_sortie.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
-        layout.addWidget(self.pd_sortie)
-        return page
-
-    def prendre_ab(self):
-        for cle, champ in (("A", self.pd_a), ("B", self.pd_b)):
-            entree = self.fenetre.seqs.get(cle)
-            if entree:
-                champ.setText(entree[1][:LONGUEUR_MAX])
-
-    def calculer_pd(self):
-        a, b = self.pd_a.text().strip(), self.pd_b.text().strip()
-        if not a or not b or len(a) > LONGUEUR_MAX or len(b) > LONGUEUR_MAX:
-            message(self, "Programmation dynamique",
-                                    f"Saisis deux séquences de 1 à {LONGUEUR_MAX} lettres.")
-            return
-        p = {k: v.value() for k, v in self.pd_params.items()}
-        r = matrice_pd(a, b, self.pd_mode.currentText(), **p)
-        S = r["matrice"]
-        self.pd_table.setRowCount(len(b) + 1)
-        self.pd_table.setColumnCount(len(a) + 1)
-        self.pd_table.setHorizontalHeaderLabels(["-"] + list(a.upper()))
-        self.pd_table.setVerticalHeaderLabels(["-"] + list(b.upper()))
-        chemin = set(r["chemin"])
-        for i, ligne in enumerate(S):
-            for j, v in enumerate(ligne):
-                item = QTableWidgetItem(str(v))
-                if (i, j) in chemin:
-                    item.setBackground(QColor("#2e9e4f"))
-                    item.setForeground(QColor("#ffffff"))
-                self.pd_table.setItem(i, j, item)
-        self.pd_table.resizeColumnsToContents()
-        self.pd_sortie.setText(f"score {r['score']}\n{r['ligne_a']}\n{r['ligne_b']}")
 
     # ------------------------------------------------ E-value
     def _onglet_evalue(self):

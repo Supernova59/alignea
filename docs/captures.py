@@ -82,11 +82,20 @@ def main():
     capturer(outils, "hydropathie.png")
 
     cours = f.ouvrir_analyse("pd")
-    cours.resize(820, 560)
-    cours.pd_a.setText("ACGTACG")
-    cours.pd_b.setText("ACTACG")
-    cours.calculer_pd()
+    cours.resize(820, 640)
+    cours.page_pd.definir_sequences("ACGTACG", "ACTACG")
+    for _ in range(4):
+        cours.page_pd.avancer(1)
     capturer(cours, "programmation-dynamique.png")
+    page = cours.page_pd
+    page.definir_sequences("ACGT", "AGT")
+    page.exercer.setChecked(True)
+    for i, j in page.probleme.cases():
+        page.table.item(i, j).setText(str(page.probleme.matrice[i][j]))
+    page.table.item(1, 2).setText("1")          # indel oublié
+    page.table.item(1, 3).setText("0")          # erreur reportée
+    page.verifier()
+    capturer(cours, "exercice.png")
 
 
 try:
