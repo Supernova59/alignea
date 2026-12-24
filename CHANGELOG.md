@@ -5,6 +5,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
 ### Ajouté
 - Menu Aide > « Signaler un problème… » : ouvre le formulaire GitHub, version pré-remplie (rien n'est
   envoyé automatiquement). Formulaires de bug et d'idée sur le dépôt.
@@ -72,7 +74,8 @@ Première version publiée, sous le nom Seqora.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 
-[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Supernova59/alignea/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Supernova59/alignea/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Supernova59/alignea/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Supernova59/alignea/releases/tag/v0.1.0
