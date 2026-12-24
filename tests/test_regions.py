@@ -1,6 +1,7 @@
 """Régions communes A/B/C : cas construits à la main, puis comparaison avec une force brute qui
 applique la définition mot à mot (tous les segments de toutes les séquences)."""
 import random
+import time
 
 import pytest
 
@@ -104,6 +105,28 @@ def test_contre_la_force_brute(graine):
                 assert bool(r["positions"][k]) == (k in r["categorie"])
 
 
+def test_longues_sequences():
+    """3 × 20 000 lettres apparentées : 13 s avec une recherche quadratique."""
+    h = random.Random(5)
+    base = "".join(h.choice("ACGT") for _ in range(20_000))
+    # une substitution toutes les 100 lettres environ, à des endroits différents
+    a, b, c = ("".join(h.choice("ACGT") if h.random() < 0.013 else x for x in base) for _ in CLES)
+    debut = time.perf_counter()
+    regions = regions_communes(a, b, c, 10)
+    assert time.perf_counter() - debut < 4
+    assert len(regions) > 300
+    for r in regions[::25]:
+        for k, x in zip(CLES, (a, b, c)):
+            assert r["positions"][k] == (positions(r["mot"], x) if k in r["categorie"] else [])
+
+
+def test_sequences_tres_repetees():
+    # A^3000 est commun aux trois ; A^5000 commun à A et B contient des mots de C : pas une région à deux
+    regions = regions_communes("A" * 8000, "A" * 5000, "A" * 3000, 10)
+    assert [(r["categorie"], r["longueur"]) for r in regions] == [("ABC", 3000)]
+    assert [len(regions[0]["positions"][k]) for k in CLES] == [5001, 2001, 1]
+
+
 # ------------------------------------------------ présentation
 def test_positions_couverture_export():
     assert positions("AA", "AAAA") == [(1, 2), (2, 3), (3, 4)]
@@ -148,3 +171,15 @@ def test_beaucoup_de_positions():
 
 def test_longueur_par_defaut():
     assert longueur_par_defaut(["ACGT"] * 3) == 10 and longueur_par_defaut(["ACGT", "MKV", "MKV"]) == 4
+    # trop longues pour être alignées : log4(20 000²) = 14,3 et log20(20 000²) = 6,6, arrondis plus 2
+    assert longueur_par_defaut(["ACGT" * 5000] * 3) == 17 and longueur_par_defaut(["MKVL" * 5000] * 3) == 9
+
+
+def test_plafonds(monkeypatch):
+    monkeypatch.setattr("core.regions.LETTRES_MAX", 30)
+    with pytest.raises(ValueError, match="trop longues : 30 lettres"):
+        regions_communes("A" * 11, "A" * 10, "A" * 10, 3)
+    monkeypatch.setattr("core.regions.POSITIONS_MAX", 9)
+    assert len(regions_communes("A" * 9, "A" * 3, "A" * 3, 3)) == 1       # 7 + 1 + 1 positions
+    with pytest.raises(ValueError, match="augmente la longueur"):
+        regions_communes("A" * 10, "A" * 3, "A" * 3, 3)

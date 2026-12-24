@@ -12,9 +12,13 @@ données. Une position peut être dans une région des trois et dans une région
 c'est le segment entier qui est absent de la troisième. L'ordre des régions n'a pas besoin d'être
 le même dans les trois séquences. Les lettres ambiguës (N en ADN, X en protéine) ne sont identiques
 à rien."""
+import math
 from bisect import bisect_left
 
+import numpy as np
+
 from core.alignement import type_sequence
+from core.limites import CELLULES_REFUS, pire_paire
 
 CLES = ("A", "B", "C")
 CATEGORIES = ("ABC", "AB", "AC", "BC")
@@ -30,19 +34,92 @@ EXPLICATION = (
     "Plus la longueur minimale est petite, plus il y a de ressemblances dues au hasard.")
 
 
+LETTRES_MAX = 3_000_000         # total des trois séquences ; mesuré : 4 s et 530 Mo
+POSITIONS_MAX = 1_000_000       # au-delà, le résultat est illisible et sature la mémoire
+
+
 def longueur_par_defaut(sequences):
-    return LONGUEUR_ADN if all(type_sequence(s) == "nucleotide" for s in sequences) else LONGUEUR_PROTEINE
+    """10 lettres en ADN, 4 en protéine. Au-delà de la taille alignable, assez pour qu'un mot commun ne
+    soit presque jamais dû au hasard (n × m / alphabet^L, bien inférieur à 1)."""
+    adn = all(type_sequence(s) == "nucleotide" for s in sequences)
+    n, m = pire_paire(len(s) for s in sequences)
+    if n * m > CELLULES_REFUS:
+        return math.ceil(math.log(n * m, 4 if adn else 20)) + 2
+    return LONGUEUR_ADN if adn else LONGUEUR_PROTEINE
 
 
-def _plus_longs(x, y):
-    """Pour chaque position de x, longueur du plus long mot commençant là et présent dans y."""
-    sortie, n = [], 0
-    for p in range(len(x)):
-        n = max(n - 1, 0)           # le mot précédent, privé de sa première lettre, est dans y
-        while p + n < len(x) and x[p:p + n + 1] in y:
-            n += 1
-        sortie.append(n)
-    return sortie
+class _Suffixes:
+    """Tableau des suffixes de plusieurs séquences, par doublement : niveaux[k][p] est le rang du mot de
+    2^k lettres qui commence en p (rangs égaux : mots identiques). Temps en n·log²(n), tout en NumPy."""
+
+    def __init__(self, sequences):
+        morceaux, self.bornes, debut = [], [], 0
+        for k, s in enumerate(sequences):
+            # un séparateur différent après chaque séquence : aucun mot commun ne le traverse
+            morceaux += [np.frombuffer(s.encode("utf-32-le"), dtype=np.uint32) + len(sequences), [k]]
+            self.bornes.append((debut, debut + len(s)))
+            debut += len(s) + 1
+        self.n = n = debut
+        self.niveaux = []
+        rangs = np.unique(np.concatenate(morceaux), return_inverse=True)[1]
+        while True:
+            # rang 0 : au-delà de la fin
+            rangs = np.append(rangs + 1, 0).astype(np.int32)
+            if rangs.max() == n:            # tous les mots de cette longueur sont différents
+                break
+            self.niveaux.append(rangs)
+            suite = np.minimum(np.arange(n) + (1 << len(self.niveaux) - 1), n)
+            cles = rangs[:n].astype(np.int64) * (n + 1) + rangs[suite]
+            ordre = np.argsort(cles, kind="stable")
+            tries = cles[ordre]
+            rangs = np.empty(n, dtype=np.int64)
+            rangs[ordre] = np.cumsum(np.append(False, tries[1:] != tries[:-1]))
+        self.rangs = rangs[:n] - 1
+        self.ordre = np.argsort(self.rangs)
+
+    def _communes(self, p, q):
+        """Nombre de lettres identiques à partir de p et de q (tableaux de positions différentes)."""
+        n = np.zeros(len(p), dtype=np.int64)
+        for k in range(len(self.niveaux) - 1, -1, -1):
+            n += (self.niveaux[k][p + n] == self.niveaux[k][q + n]).astype(np.int64) << k
+        return n
+
+    def plus_longs(self, x, y):
+        """Pour chaque position de la séquence x, longueur du plus long mot commençant là et présent dans y."""
+        dans_y = (self.ordre >= self.bornes[y][0]) & (self.ordre < self.bornes[y][1])
+        indices, p = np.arange(self.n), np.arange(*self.bornes[x])
+        # dans l'ordre alphabétique, le meilleur suffixe de y est l'un des deux voisins
+        avant = np.maximum.accumulate(np.where(dans_y, indices, -1))[self.rangs[p]]
+        apres = np.minimum.accumulate(np.where(dans_y, indices, self.n)[::-1])[::-1][self.rangs[p]]
+        sortie = np.zeros(len(p), dtype=np.int64)
+        for voisins, valides in ((avant, avant >= 0), (apres, apres < self.n)):
+            sortie[valides] = np.maximum(sortie[valides], self._communes(p[valides], self.ordre[voisins[valides]]))
+        return sortie
+
+    def intervalles(self, p, longueurs):
+        """(début, fin) dans `ordre` des suffixes qui commencent par le mot de cette longueur placé en p. Le
+        mot doit exister au moins deux fois."""
+        k = np.frexp(longueurs)[1] - 1              # plus grande puissance de 2 contenue dans la longueur
+        decalage = longueurs - (1 << k)
+
+        def rang_du_mot(q):
+            """Un mot est défini par ses 2^k premières et ses 2^k dernières lettres."""
+            premier, dernier = np.empty(len(q), dtype=np.int64), np.empty(len(q), dtype=np.int64)
+            for niveau in np.unique(k):
+                m = k == niveau
+                premier[m] = self.niveaux[niveau][q[m]]
+                dernier[m] = self.niveaux[niveau][np.minimum(q[m] + decalage[m], self.n)]
+            return premier * (self.n + 1) + dernier
+
+        mot, bords = rang_du_mot(p), []
+        for sens in (-1, 1):                        # par dichotomie : `dedans` commence par le mot, pas `dehors`
+            dedans, dehors = self.rangs[p].copy(), np.full(len(p), -1 if sens < 0 else self.n)
+            while (np.abs(dehors - dedans) > 1).any():
+                milieu = (dedans + dehors) // 2
+                pareil = rang_du_mot(self.ordre[milieu]) == mot
+                dedans, dehors = np.where(pareil, milieu, dedans), np.where(pareil, dehors, milieu)
+            bords.append(dedans)
+        return bords[0], bords[1] + 1
 
 
 def positions(mot, sequence):
@@ -62,34 +139,51 @@ def regions_communes(a, b, c, longueur_min):
     sequences = dict(zip(CLES, (a.upper(), b.upper(), c.upper())))
     if not all(sequences.values()):
         raise ValueError("il faut trois séquences")
+    if sum(map(len, sequences.values())) > LETTRES_MAX:
+        raise ValueError(f"séquences trop longues : {LETTRES_MAX:,} lettres au plus pour les trois réunies".replace(",", " "))
     ambigue = "N" if all(type_sequence(s) == "nucleotide" for s in sequences.values()) else "X"
     # un caractère différent par séquence : une lettre ambiguë n'est identique à aucune autre
-    s = {cle: seq.replace(ambigue, cle.lower()) for cle, seq in sequences.items()}
-    communs = {(x, y): _plus_longs(s[x], s[y]) for x in CLES for y in CLES if x != y}
+    s = [seq.replace(ambigue, cle.lower()) for cle, seq in sequences.items()]
+    index = _Suffixes(s)
+    communs = {(x, y): index.plus_longs(x, y) for x in range(3) for y in range(3) if x != y}
 
-    regions = []
+    regions, total = [], 0
     for categorie in CATEGORIES:
-        absente = next((k for k in CLES if k not in categorie), None)
-        mots = set()
-        for x in categorie:
-            autres = [communs[x, y] for y in categorie if y != x]
-            fin_precedente = 0
-            # limite[p] : fin du plus long segment partant de p sans mot de L lettres de l'absente
-            limite = len(s[x])
-            limites = [0] * len(s[x])
-            for p in range(len(s[x]) - 1, -1, -1):
-                if absente and communs[x, absente][p] >= longueur_min:
-                    limite = p + longueur_min - 1
-                limites[p] = limite
-            for p in range(len(s[x])):
-                fin = min(p + min(n[p] for n in autres), limites[p])
-                if fin > fin_precedente and fin - p >= longueur_min:
-                    mots.add(s[x][p:fin])
-                fin_precedente = max(fin_precedente, fin)
-        regions += sorted(({"categorie": categorie, "mot": mot, "longueur": len(mot),
-                            "positions": {k: positions(mot, s[k]) if k in categorie else [] for k in CLES}}
-                           for mot in mots),
-                          key=lambda r: (-r["longueur"], r["positions"][categorie[0]]))
+        presentes = [CLES.index(k) for k in categorie]
+        absente = next((k for k in range(3) if k not in presentes), None)
+        debuts, longueurs = [], []
+        for x in presentes:
+            n = len(s[x])
+            p = np.arange(n)
+            fins = p + np.min([communs[x, y] for y in presentes if y != x], axis=0)
+            if absente is not None:
+                # avant la fin du premier mot de L lettres, à partir de p, qui existe dans l'absente
+                interdits = np.where(communs[x, absente] >= longueur_min, p + longueur_min - 1, n)
+                fins = np.minimum(fins, np.minimum.accumulate(interdits[::-1])[::-1])
+            # ni trop court, ni contenu dans un segment commencé plus tôt
+            precedentes = np.append(0, np.maximum.accumulate(fins)[:-1])
+            retenus = (fins > precedentes) & (fins - p >= longueur_min)
+            debuts.append(p[retenus] + index.bornes[x][0])
+            longueurs.append((fins - p)[retenus])
+        debuts, longueurs = np.concatenate(debuts), np.concatenate(longueurs)
+        if not len(debuts):
+            continue
+        premiers, derniers = index.intervalles(debuts, longueurs)
+        # un même mot trouvé à plusieurs endroits : même intervalle et même longueur
+        uniques = np.unique(premiers * (index.n + 1) + longueurs, return_index=True)[1]
+        total += int((derniers[uniques] - premiers[uniques]).sum())
+        if total > POSITIONS_MAX:
+            raise ValueError("trop de ressemblances : augmente la longueur minimale d'une région")
+        groupe = []
+        for i, j, longueur in zip(premiers[uniques].tolist(), derniers[uniques].tolist(), longueurs[uniques].tolist()):
+            endroits, places = np.sort(index.ordre[i:j]), {}
+            for k, (debut, fin) in enumerate(index.bornes):
+                x, y = np.searchsorted(endroits, (debut, fin))
+                places[CLES[k]] = [(q + 1, q + longueur) for q in (endroits[x:y] - debut).tolist()]
+            q = places[categorie[0]][0][0] - 1
+            groupe.append({"categorie": categorie, "mot": s[presentes[0]][q:q + longueur], "longueur": longueur,
+                           "positions": places})
+        regions += sorted(groupe, key=lambda r: (-r["longueur"], r["positions"][categorie[0]]))
     return regions
 
 
