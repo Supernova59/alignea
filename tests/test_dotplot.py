@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
 from core.dotplot import dotplot, reduire, tracer_dotplot
@@ -52,39 +55,43 @@ def test_reduire_garde_les_diagonales():
     assert r.shape == (2, 2) and not r.any()
 
 
-class _FauxAxe:
+class _FauxAxe(MagicMock):
     """Imite l'axe matplotlib (la CI n'installe pas matplotlib)."""
-    def __init__(self, largeur=400, hauteur=300):
-        self.boite = type("Boite", (), {"width": largeur, "height": hauteur})()
-        self.appels = []
-
     def get_window_extent(self):
-        return self.boite
+        return SimpleNamespace(width=400, height=300)
 
-    def imshow(self, image, **options):
-        self.appels.append((image, options))
-
-    def set_xlabel(self, texte):
-        self.xlabel = texte
-
-    def set_ylabel(self, texte):
-        self.ylabel = texte
+    def image(self):
+        (image,), options = self.imshow.call_args
+        return image, options
 
 
 def test_tracer_matrice_vide_reste_blanche():
     # bug corrigé : sans vmin/vmax, une matrice sans case vraie s'affichait toute noire
     ax = _FauxAxe()
     tracer_dotplot(np.zeros((50, 40), dtype=bool), ax, "a", "b")
-    image, options = ax.appels[0]
+    image, options = ax.image()
     assert options["vmin"] == 0 and options["vmax"] == 1 and options["cmap"] == "gray_r"
     assert not image.any()                                   # 0 = blanc
-    assert (ax.ylabel, ax.xlabel) == ("a", "b")
+
+
+def test_tracer_a_en_colonnes_b_en_lignes():
+    ax = _FauxAxe()
+    # fenêtre 3 : un seul mot commun, ACG, en position 4 de A et 1 de B
+    tracer_dotplot(dotplot("TTTACG", "ACGT", fenetre=3), ax, "a", "b")
+    image, options = ax.image()
+    assert image.tolist() == [[0, 0, 0, 1], [0, 0, 0, 0]]
+    assert options["origin"] == "upper" and options["aspect"] == "equal"
+    assert options["extent"] == (0.5, 4.5, 2.5, 0.5)         # positions à partir de 1, 1 en haut à gauche
+    ax.set_xlabel.assert_called_once_with("a")
+    ax.set_ylabel.assert_called_once_with("b")
 
 
 def test_tracer_reduit_a_la_taille_de_l_axe():
-    ax = _FauxAxe(400, 300)
-    tracer_dotplot(np.eye(2500, 2000, dtype=bool), ax)
-    image, options = ax.appels[0]
-    assert image.shape[0] <= 300 and image.shape[1] <= 400
-    assert options["extent"] == (-0.5, 1999.5, -0.5, 2499.5)  # axes en positions de séquence
-    assert image.any(axis=1)[:image.shape[0] * 4 // 5].all()  # la diagonale n'a pas de trou
+    ax = _FauxAxe()
+    # A 2500, B 2001 dans 400 × 300 pixels : 2001 / 300 = 6,67, donc des blocs de 7 dans les deux sens
+    tracer_dotplot(np.eye(2500, 2001, dtype=bool), ax)
+    image, options = ax.image()
+    assert image.shape == (286, 358) and image.diagonal().all()     # 2001 / 7 et 2500 / 7, sans trou
+    assert options["extent"] == (0.5, 358 * 7 + 0.5, 286 * 7 + 0.5, 0.5)
+    ax.set_xlim.assert_called_once_with(0.5, 2500.5)                # sans la fin vide du dernier bloc
+    ax.set_ylim.assert_called_once_with(2001.5, 0.5)
