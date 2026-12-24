@@ -112,3 +112,28 @@ def test_sequences_trop_longues_pour_etre_alignees(app, fenetre, attendre):
     # C = x[3000:], coupé en B par l'insertion après 6000 : 3001-6000 et 6001-12000 de A
     trois = [r for r in t.page_regions.regions if r["categorie"] == "ABC"]
     assert [r["positions"]["A"] for r in trois[:2]] == [[(6001, 12000)], [(3001, 6000)]]
+
+
+def test_recalcul_en_cours_aucun_resultat_perime(trio, attendre):
+    """Le rapport lit `regions` et `longueur_calculee` : ils doivent toujours aller ensemble."""
+    page = trio.page_regions
+    assert page.regions
+    page.longueur.setValue(9)
+    page.calculer()                     # le résultat n'est pas encore arrivé
+    assert page.longueur_calculee == 9
+    assert page.regions == [] and page.table.rowCount() == 0
+    attendre(page)
+    # le seul mot de 9 lettres de C (C entier) n'est pas dans A, et A = B : une région, A et B en entier
+    assert [(r["categorie"], r["positions"]["A"]) for r in page.regions] == [("AB", [(1, 15)])]
+
+
+def test_calcul_en_echec_aucun_resultat_perime(trio, attendre, monkeypatch):
+    def echec(*_):
+        raise ValueError("essai")
+    monkeypatch.setattr("gui.regions.regions_communes", echec)
+    monkeypatch.setattr("gui.regions.executer", lambda _cout, fonction, *args: fonction(*args))
+    page = trio.page_regions
+    page.calculer()
+    attendre(page)
+    assert "essai" in page.resume.text()
+    assert page.regions == [] and page.table.rowCount() == 0

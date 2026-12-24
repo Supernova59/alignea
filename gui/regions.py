@@ -125,6 +125,10 @@ class PageRegions(QWidget):
         n = self.longueur_calculee = self.longueur.value()
         for w in (self.titre, self.longueur, self.resume):
             w.setToolTip(EXPLICATION.format(n=n))
+        # les anciennes régions ne correspondent plus à cette longueur (le rapport lit les deux)
+        self.regions = []
+        self.table.setRowCount(0)
+        self._dessiner()
         self.detail.clear()
         self.resume.setText("Calcul en cours…")
         for b in (self.btn_csv, self.btn_figure):
