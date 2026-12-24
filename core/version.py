@@ -3,7 +3,7 @@
 from urllib.parse import urlencode
 
 NOM = "Alignea"
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 LICENCE = "GPL-3.0-or-later"
 DEPOT = "https://github.com/Supernova59/alignea"
 
