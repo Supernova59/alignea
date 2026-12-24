@@ -21,6 +21,10 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - docs/windows.md : lien vers clustal.org retiré (le domaine a changé de mains), autres façons d'installer
   Clustal Omega.
 
+### Corrigé
+- Plantage possible (« deallocating None ») après une longue utilisation, dû à un défaut de PySide6 6.12.0 avec
+  Python 3.10 et 3.11, dont celui de l'exécutable Windows. Passage à PySide6 6.12.1.
+
 ## [0.1.2] - 2026-12-08
 
 ### Ajouté
