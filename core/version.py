@@ -8,7 +8,7 @@ LICENCE = "GPL-3.0-or-later"
 DEPOT = "https://github.com/Supernova59/alignea"
 
 AVERTISSEMENTS = (
-    "Outil pédagogique et exploratoire, pas un outil de diagnostic.",
+    "Outil exploratoire, pas un outil de diagnostic.",
     "Méthodes simplifiées : ORF par premier ATG, E-value approchée (K et λ fixes), "
     "Jukes-Cantor sur ADN uniquement, UPGMA suppose une horloge moléculaire.",
     "Aucune télémétrie. Seuls NCBI (recherche, BLAST) et Discord (présence, si activée) "

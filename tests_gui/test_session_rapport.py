@@ -1,11 +1,11 @@
-"""Sessions et rapport HTML avec le mode pédagogique et les régions communes."""
+"""Sessions et rapport HTML avec la programmation dynamique et les régions communes."""
 from pathlib import Path
 
 from core import session
 from core.pd import Probleme
-from gui.matrice import SYMBOLE
 
 ANCIENNE = Path(__file__).parent.parent / "tests" / "donnees" / "session_v0.1.2.json"
+AVEC_EXERCICE = ANCIENNE.with_name("session_exercice.json")
 A, C = "TTTTTGGGGGCCCCC", "AAGGGGGAA"
 
 
@@ -20,27 +20,11 @@ def test_ancienne_session(fenetre):
     assert fenetre._cours.page_pd.probleme == Probleme("ATT", "TTC")
 
 
-def test_exercice_retrouve_dans_une_nouvelle_fenetre(app, fenetre, page, tmp_path):
-    from gui.fenetre import Fenetre
-    x = page.exercice
-    page.exercer.setChecked(True)
-    x.niveau.setCurrentText("avancé")
-    x.numero.setValue(5)
-    probleme = page.probleme
-    x.solution("matrice")
-    x.aller("chemin")
-    x.marquer(1, 1)
-    chemin = enregistrer(fenetre, tmp_path / "s.json")
-    autre = Fenetre()
-    try:
-        assert autre.charger_session(str(chemin))
-        p = autre._cours.page_pd
-        assert p.en_exercice and p.probleme == probleme and p.exercice.partie == "chemin"
-        assert p.exercice.exercice.vers_dict() == x.exercice.vers_dict()
-        assert (p.exercice.niveau.currentText(), p.exercice.numero.value()) == ("avancé", 5)
-        assert p.table.item(1, 1).data(SYMBOLE) == "●"          # case marquée réaffichée
-    finally:
-        autre.close()
+def test_session_contenant_un_exercice(fenetre):
+    assert fenetre.charger_session(str(AVEC_EXERCICE))
+    assert fenetre.seqs["A"] == ("a", "ACGTT") and fenetre._cours.isVisible()
+    page = fenetre._cours.page_pd
+    assert page.probleme == Probleme("AG", "AC", "local") and page.table.item(0, 1).text() == "0"
 
 
 def test_session_sans_ouvrir_la_fenetre_du_cours(fenetre, page, tmp_path):
@@ -82,9 +66,5 @@ def test_rapport_de_la_page(page, tmp_path, monkeypatch):
     page.definir_probleme(Probleme("AG", "AC"))
     page.b_rapport.click()
     assert "Retour arrière, étape par étape" in sortie.read_text(encoding="utf-8")
-    page.exercer.setChecked(True)
-    page.b_rapport.click()
-    html = sortie.read_text(encoding="utf-8")
-    assert "Bilan" in html and "Retour arrière, étape" not in html
     page.definir_sequences("", "A")
     assert not page.b_rapport.isEnabled()

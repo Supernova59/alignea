@@ -1,9 +1,9 @@
-"""« Comprendre le calcul » : remplissage de la matrice puis retour arrière, étape par étape."""
+"""Pas à pas : remplissage de la matrice puis retour arrière, étape par étape."""
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QComboBox, QLabel, QVBoxLayout, QWidget
 
-from core import pedagogie as pg
+from core import pas_a_pas as pg
 from gui.matrice import CHEMIN, COURANTE, FLECHES, RETENUE, SOURCE, bouton, rangee
 
 VITESSES = (("lente", 3000), ("normale", 1500), ("rapide", 400))
@@ -11,7 +11,7 @@ LEGENDE = ("● case du moment   •  chemin   cadre pointillé : cases lues   c
            "le maximum   ↖ ↑ ← : d'où vient la valeur")
 
 
-class PanneauComprendre(QWidget):
+class PanneauDeroule(QWidget):
     def __init__(self, page):
         super().__init__()
         self.page, self.table = page, page.table
@@ -70,7 +70,6 @@ class PanneauComprendre(QWidget):
         self.origines = {(i, j): "".join(FLECHES.get(d, "") for d in p.origines(i, j))
                          for i, j in [(0, 0), *p.cases()]}
         self.table.preparer(p)
-        self.table.permettre_saisie(False)
         self._calculer_etapes()
         self.vue_ensemble()
 
@@ -173,7 +172,7 @@ class PanneauComprendre(QWidget):
     def _boutons(self):
         en_cours, n = self.etape is not None, len(self.etapes)
         for r in self.raccourcis:
-            r.setEnabled(en_cours and self.isVisibleTo(self.page))
+            r.setEnabled(en_cours)
         self.b_debut.setEnabled(bool(self.etape))
         self.b_precedent.setEnabled(bool(self.etape))
         self.b_suivant.setEnabled(not en_cours or self.etape < n - 1)

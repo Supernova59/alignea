@@ -1,5 +1,7 @@
 # Choix de conception
 
+- **Vision** : Alignea est un outil pour faire de la bio-informatique plus facilement, pas un logiciel de cours.
+  En cas de doute, choisir ce qui fait gagner du temps et rend le résultat exact et lisible.
 - **Python + PySide6** : développement rapide, accès direct à Biopython, NumPy et matplotlib.
   Rust (PyO3) seulement si un goulot d'étranglement est mesuré.
 - **Séparation `core/` et `gui/`** : la logique (parsing, alignement, dotplot) ne dépend
@@ -10,21 +12,18 @@
   sans écran (`tests_gui/`), et un troisième construit l'exe Windows sur chaque PR.
 - **À prévoir** : cache local des requêtes NCBI.
 
-## v0.2 : mode pédagogique
+## v0.2
+- **Mode exercice retiré** (2026-12-24) avant toute publication : il relevait du logiciel de cours. La matrice, son calcul
+  détaillé et le pas à pas restent, car ils servent à vérifier un alignement. Une session d'essai qui contient un
+  exercice s'ouvre : l'exercice est ignoré, les séquences et le barème sont gardés.
 - **Un seul moteur** (`core/pd.py`) pour les trois modes ; `matrice_pd` garde ses résultats. Le mode
   semi-global rend gratuits les gaps des deux extrémités, comme l'alignement de la fenêtre principale.
 - **Tous les chemins optimaux** : au plus 200 sont listés, mais leur nombre exact est toujours donné
   (compté par programmation dynamique, sans les parcourir). En local, un chemin s'arrête au premier 0.
 - **Vérification indépendante** : les tests énumèrent tous les alignements de courtes séquences et les
   notent colonne par colonne ; Biopython sert de seconde référence pour les scores.
-- **Exercice** (`core/exercice.py`) : tout chemin ou alignement optimal est accepté. Tolérances : en local,
-  le 0 final peut manquer ; en semi-global, longer le bord est accepté.
-- **Une erreur est expliquée, jamais corrigée d'office** : les causes sont annoncées « probables », la
-  réponse n'apparaît que si l'étudiant la demande, et le bilan en tient compte.
-- **Tirage reproductible** : niveau + numéro d'exercice, avec `random.random()` seulement, la seule méthode
-  dont la suite est garantie d'une version de Python à l'autre.
 - **Pas de dépendance ajoutée** : les tests d'interface utilisent `PySide6.QtTest`, pas pytest-qt.
-- **Rien par la couleur seule** : symboles (●, •, ✓, ✗, ↯), cadres pleins ou pointillés, hachures sur la carte.
+- **Rien par la couleur seule** : symboles (●, •), cadres pleins ou pointillés, hachures sur la carte.
 - **Régions communes** (`core/regions.py`) : mots identiques d'au moins L lettres, et non un alignement multiple.
   Le critère s'explique en deux phrases, traite les trois séquences de la même façon et ne dépend d'aucun
   programme externe. Sa limite est affichée : une seule différence coupe une région en deux.
@@ -36,7 +35,6 @@
   TP dont les valeurs sont calculées, présentés comme tels.
 - **Sessions** : le format reste 1. Les nouvelles clés sont dans `parametres`, où les anciennes versions ignorent
   ce qu'elles ne connaissent pas ; les sessions s'ouvrent donc dans les deux sens.
-- **Rapport** : une section n'est jointe au rapport principal que si elle porte sur les mêmes séquences A et B. En
-  exercice, le rapport contient la copie et le bilan, jamais la solution non demandée.
-- **Découpage** : `gui/pd.py` est séparé en `matrice`, `derouler` et `exercice` ; `gui/fenetre.py` et
+- **Rapport** : une section n'est jointe au rapport principal que si elle porte sur les mêmes séquences A et B.
+- **Découpage** : `gui/pd.py` est séparé en `matrice` et `derouler` ; `gui/fenetre.py` et
   `gui/outils2.py` n'ont pas été touchés, la v0.2 n'en avait pas besoin.

@@ -3,8 +3,8 @@ Logique pure, sans Qt. Ni l'e-mail NCBI ni aucun chemin de fichier n'y est enreg
 import json
 import math
 
-from core.exercice import lire_etat
 from core.fichiers import TAILLE_MAX, verifier_taille
+from core.pas_a_pas import probleme_depuis_dict
 from core.version import VERSION
 
 FORMAT = "alignea-session"
@@ -17,7 +17,7 @@ NOMBRES = ("match", "mismatch", "ouverture", "extension")
 def vers_json(sequences, parametres, fenetres):
     """sequences : {"A": (id, séquence) ou None, …} ; parametres : mode, match, mismatch,
     ouverture, extension, fenetre, seuil, complement_inverse, longueur_region (régions communes),
-    pedagogie (voir core.exercice.lire_etat) ;
+    programmation_dynamique (voir core.pas_a_pas.probleme_vers_dict) ;
     fenetres : {nom du dialogue: onglet actif ou None}, pour les fenêtres ouvertes."""
     return json.dumps({
         "format": FORMAT,
@@ -83,12 +83,16 @@ def depuis_json(texte):
     if "longueur_region" in p:
         _exiger(_entier(p["longueur_region"]) and 2 <= p["longueur_region"] <= 200, "longueur_region")
         parametres["longueur_region"] = p["longueur_region"]
-    if "pedagogie" in p:
+    probleme = p.get("programmation_dynamique")
+    if probleme is None and isinstance(p.get("pedagogie"), dict):
+        # essais de la v0.2 : l'exercice enregistré est ignoré, le problème est gardé
+        probleme = p["pedagogie"].get("probleme")
+    if probleme is not None:
         try:
-            lire_etat(p["pedagogie"])
+            probleme_depuis_dict(probleme)
         except ValueError as e:
             raise ValueError(f"session invalide : programmation dynamique, {e}")
-        parametres["pedagogie"] = p["pedagogie"]
+        parametres["programmation_dynamique"] = probleme
     for nom, onglet in fenetres.items():
         _exiger(onglet is None or isinstance(onglet, str), f"fenêtre {nom}")
     return sequences, parametres, fenetres

@@ -13,9 +13,7 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Comparaison de trois séquences (A/B/C) avec résumé et dotplots par paire
 - Régions communes à trois séquences, ou à deux (segment absent de la troisième) : positions exactes, carte, export CSV
 - Programmation dynamique pas à pas (global, semi-global, local) : chaque calcul est expliqué, l'alignement
-  se reconstruit sous tes yeux, et tous les chemins optimaux sont consultables
-- Mode exercice à trois niveaux : tu remplis la matrice, traces le chemin et donnes l'alignement. Alignea
-  explique tes erreurs, donne des indices progressifs et un bilan
+  se reconstruit étape par étape, et tous les chemins optimaux sont consultables
 - Significativité par mélange (type PRSS)
 - Motifs Prosite (recherche sur les deux brins)
 - Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
@@ -23,12 +21,6 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Exports : figures PNG/SVG, tableaux CSV, alignement texte et FASTA aligné, rapport HTML autonome
 - Sessions enregistrables (séquences, paramètres, fenêtres ouvertes)
 - Rich Presence Discord (facultative)
-
-## Apprendre avec Alignea
-Menu **Analyses > Programmation dynamique**, sans rien charger :
-1. « Comprendre le calcul » : clique sur « Lecture » et regarde la matrice se remplir, puis l'alignement se construire.
-2. « M'exercer » : choisis un niveau et remplis la matrice. Un même numéro redonne toujours le même exercice,
-   pratique pour le refaire ou le partager.
 
 ## Captures d'écran
 ![Fenêtre principale : dotplot et alignement de deux thiorédoxines](docs/screenshots/principale.png)
@@ -38,8 +30,8 @@ Menu **Analyses > Programmation dynamique**, sans rien charger :
 | ![Comparaison de trois séquences](docs/screenshots/trio.png) | ![Profil de Kyte-Doolittle](docs/screenshots/hydropathie.png) |
 | **Programmation dynamique** | **Thème sombre** |
 | ![Matrice de programmation dynamique, traceback en cours](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
-| **Exercice corrigé** | **Régions communes A/B/C** |
-| ![Matrice remplie par l'étudiant, erreur expliquée](docs/screenshots/exercice.png) | ![Carte et positions des régions communes](docs/screenshots/regions.png) |
+| **Régions communes A/B/C** | |
+| ![Carte et positions des régions communes](docs/screenshots/regions.png) | |
 
 ## Télécharger (Windows)
 Zip prêt à l'emploi : **[dernière version](https://github.com/Supernova59/alignea/releases/latest)**.

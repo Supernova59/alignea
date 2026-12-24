@@ -12,7 +12,7 @@ class DialogueCours(FenetreOutil):
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre
-        self.setWindowTitle("Outils du cours")
+        self.setWindowTitle("Programmation dynamique, E-value, barème, séquençage")
         self.resize(980, 720)
         self.onglets = onglets = QTabWidget()
         self.page_pd = PagePD(fenetre)

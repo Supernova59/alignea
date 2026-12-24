@@ -115,42 +115,6 @@ def verifier(fenetre, rapport):
         return ", ".join(resume)
     etape("programmation dynamique pas à pas", pas_a_pas)
 
-    def exercice():
-        from core.pd import Probleme
-        dialogue = fenetre.ouvrir_analyse("pd")
-        page, x, table = dialogue.page_pd, dialogue.page_pd.exercice, dialogue.page_pd.table
-
-        def exiger(condition, quoi):
-            if not condition:
-                raise RuntimeError(f"{quoi} : {page.annonce.text()} / {page.texte.toPlainText()}")
-        try:
-            page.definir_probleme(Probleme("AG", "AC"))
-            page.exercer.setChecked(True)
-            table.item(0, 1).setText("0")            # erreur volontaire
-            x.b_verifier.click()
-            exiger("Erreur probable" in page.texte.toPlainText(), "erreur non expliquée")
-            for i, j in page.probleme.cases():
-                table.item(i, j).setText(str(page.probleme.matrice[i][j]))
-            x.b_verifier.click()
-            exiger(page.annonce.text().startswith("Bravo"), "matrice juste refusée")
-            x.aller("chemin")
-            for case in ((2, 2), (1, 1), (0, 0)):
-                table.case_activee.emit(*case)
-            x.b_verifier_chemin.click()
-            exiger(page.annonce.text() == "Chemin juste.", "chemin juste refusé")
-            x.aller("réponse")
-            for champ, texte in ((x.score, "0"), (x.ligne_a, "AG"), (x.ligne_b, "AC")):
-                champ.setText(texte)
-                champ.textEdited.emit(texte)
-            x.b_verifier_reponse.click()
-            exiger(x.exercice.termine, "réponse juste refusée")
-            x.aller("bilan")
-            return "matrice, chemin, score, alignement et bilan"
-        finally:
-            page.comprendre.setChecked(True)
-            dialogue.close()
-    etape("exercice", exercice)
-
     def regions():
         from PySide6.QtWidgets import QApplication
         a, c = "TTTTTGGGGGCCCCC", "AAGGGGGAA"
@@ -191,7 +155,7 @@ def verifier(fenetre, rapport):
         if "Retour arrière, étape par étape" not in html:
             raise RuntimeError("rapport incomplet")
         return f"problème retrouvé, rapport de {len(html)} caractères"
-    etape("session et rapport pédagogiques", session_et_rapport)
+    etape("session et rapport de programmation dynamique", session_et_rapport)
 
     def xml_securise():
         import defusedxml

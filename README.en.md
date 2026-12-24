@@ -2,22 +2,15 @@
 
 *[Version française](README.md)*
 
-A desktop application (Python + PySide6) that helps bioinformatics students **understand** their analyses,
-not just get a result. The interface is in French.
+A desktop application (Python + PySide6) that makes everyday bioinformatics easier. The interface is in French.
 
-## Learn
-Open **Analyses > Programmation dynamique**; no file is needed.
-- **Step by step** (“Comprendre le calcul”): watch the matrix fill up, then the alignment being rebuilt. Every
-  computation is explained, in global, semi-global and local mode, and all optimal paths can be browsed.
-- **Practice** (“M'exercer”): fill in the matrix, trace the path, give the score and the alignment. Alignea explains
-  mistakes without giving the answer away, offers progressive hints, and ends with a summary. There are three
-  levels, and the same exercise number always gives the same exercise.
+![Main window: dot plot and alignment of two thioredoxins](docs/screenshots/principale.png)
 
-![Dynamic programming, step by step](docs/screenshots/programmation-dynamique.png)
-
-## Analyse
+## Features
 - FASTA, GenBank and EMBL files, NCBI search and download, BLAST
 - Dot plots; pairwise alignment (global, semi-global, local; DNA scores or BLOSUM62)
+- Dynamic programming matrix (global, semi-global, local), step by step, with every computation shown and all
+  optimal paths
 - Three-sequence comparison, with the exact regions shared by all three or by only two
 - Significance by shuffling, Prosite patterns, translation and ORFs, Kyte-Doolittle hydropathy
 - Multiple alignment (MUSCLE is included on Windows), phylogeny (UPGMA, NJ, bootstrap), FASTQ and N50

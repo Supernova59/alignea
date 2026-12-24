@@ -4,6 +4,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QFileDialog
 
 from core import session
+from core.pas_a_pas import probleme_depuis_dict, probleme_vers_dict
 from gui.dialogues import avertir, message, montrer_onglet, obtenir
 from gui.didactique import DialogueCours
 from gui.exports import choisir_sortie, ecrire
@@ -24,9 +25,8 @@ class SessionMixin:
         if trio is not None and trio.longueur_region:
             parametres["longueur_region"] = trio.longueur_region
         cours = getattr(self, "_cours", None)
-        pedagogie = cours.page_pd.etat() if cours is not None else None
-        if pedagogie:
-            parametres["pedagogie"] = pedagogie
+        if cours is not None and cours.page_pd.probleme:
+            parametres["programmation_dynamique"] = probleme_vers_dict(cours.page_pd.probleme)
         fenetres = {}
         for nom in self.DIALOGUES_SESSION:
             dialogue = getattr(self, f"_{nom}", None)
@@ -77,8 +77,9 @@ class SessionMixin:
         if trio is not None:
             trio.definir_c(None)
             trio.longueur_region = None
-        if "pedagogie" in p:
-            obtenir(self, "_cours", DialogueCours).page_pd.restaurer(p["pedagogie"])
+        if "programmation_dynamique" in p:
+            obtenir(self, "_cours", DialogueCours).page_pd.definir_probleme(
+                probleme_depuis_dict(p["programmation_dynamique"]))
         for nom in self.DIALOGUES_SESSION:
             if nom in fenetres or (nom == "trio" and sequences["C"]):
                 dialogue = getattr(self, f"ouvrir_{nom}")()

@@ -1,0 +1,83 @@
+{
+  "format": "alignea-session",
+  "version": 1,
+  "application": "0.2.0",
+  "sequences": {
+    "A": {
+      "id": "a",
+      "sequence": "ACGTT"
+    },
+    "B": {
+      "id": "b",
+      "sequence": "ACTT"
+    }
+  },
+  "parametres": {
+    "mode": "global",
+    "match": 1.0,
+    "mismatch": -1.0,
+    "ouverture": -2.0,
+    "extension": -1.0,
+    "fenetre": 8,
+    "seuil": 8,
+    "complement_inverse": false,
+    "pedagogie": {
+      "probleme": {
+        "a": "AG",
+        "b": "AC",
+        "mode": "local",
+        "match": 1,
+        "mismatch": -1,
+        "indel": -1
+      },
+      "vue": "exercice",
+      "partie": "matrice",
+      "exercice": {
+        "a": "AG",
+        "b": "AC",
+        "mode": "local",
+        "match": 1,
+        "mismatch": -1,
+        "indel": -1,
+        "niveau": null,
+        "graine": null,
+        "valeurs": [
+          [
+            0,
+            1,
+            3
+          ]
+        ],
+        "verifiees": [
+          [
+            0,
+            1
+          ]
+        ],
+        "donnees": [],
+        "premieres": [
+          [
+            0,
+            1,
+            "faux"
+          ]
+        ],
+        "indices": [],
+        "chemin": [],
+        "score": null,
+        "ligne_a": "",
+        "ligne_b": "",
+        "essais": {
+          "matrice": 1,
+          "chemin": 0,
+          "réponse": 0
+        },
+        "reussies": [],
+        "solutions": []
+      }
+    }
+  },
+  "fenetres": {
+    "cours": "Programmation dynamique"
+  }
+}

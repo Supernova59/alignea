@@ -1,13 +1,12 @@
-"""Mode pédagogique. Matrices de référence posées à la main (barème +1/-1/-1) ; le reste vérifie
+"""Pas à pas. Matrices de référence posées à la main (barème +1/-1/-1) ; le reste vérifie
 des propriétés : chaque valeur est le maximum de ses calculs, le traceback rend l'alignement."""
 import random
 
 import pytest
 
-from core.pedagogie import (DIAGONALE, FAUX, GAUCHE, HAUT, JUSTE, LONGUEUR_MAX, REPORT, ZERO,
-                            Probleme, candidats, corriger, diagnostiquer, est_remplie, etapes_remplissage,
-                            etapes_traceback, exercice_aleatoire, expliquer_case, indice, nettoyer, origines,
-                            verifier_sequences)
+from core.pas_a_pas import (DIAGONALE, GAUCHE, HAUT, LONGUEUR_MAX, ZERO, Probleme, est_remplie,
+                            etapes_remplissage, etapes_traceback, expliquer_case, nettoyer, probleme_depuis_dict,
+                            probleme_vers_dict, verifier_sequences)
 
 #        –   A   G
 #   –    0  -1  -2
@@ -21,21 +20,17 @@ GLOBAL = Probleme("AG", "AC")
 LOCAL = Probleme("AC", "GA", "local")
 
 
-def copie(p):
-    return {(i, j): p.matrice[i][j] for i, j in p.cases()}
-
-
 def test_matrices_posees_a_la_main():
     assert GLOBAL.matrice == [[0, -1, -2], [-1, 1, 0], [-2, 0, 0]]
     assert LOCAL.matrice == [[0, 0, 0], [0, 0, 0], [0, 1, 0]]
 
 
 def test_candidats_et_origines():
-    assert candidats(GLOBAL, 1, 2) == {DIAGONALE: (-1, -1, -2), HAUT: (-2, -1, -3),
+    assert GLOBAL.candidats(1, 2) == {DIAGONALE: (-1, -1, -2), HAUT: (-2, -1, -3),
                                        GAUCHE: (1, -1, 0)}
-    assert origines(GLOBAL, 1, 2) == [GAUCHE]
-    assert origines(GLOBAL, 0, 2) == [GAUCHE] and origines(GLOBAL, 2, 0) == [HAUT]
-    assert origines(LOCAL, 1, 1) == [ZERO]
+    assert GLOBAL.origines(1, 2) == [GAUCHE]
+    assert GLOBAL.origines(0, 2) == [GAUCHE] and GLOBAL.origines(2, 0) == [HAUT]
+    assert LOCAL.origines(1, 1) == [ZERO]
 
 
 def _problemes():
@@ -49,8 +44,8 @@ def _problemes():
 @pytest.mark.parametrize("p", list(_problemes()), ids=lambda p: f"{p.a}-{p.b}-{p.mode}")
 def test_proprietes(p):
     for i, j in p.cases():
-        assert p.matrice[i][j] == max(t for _, _, t in candidats(p, i, j).values())
-        assert origines(p, i, j) and expliquer_case(p, i, j)
+        assert p.matrice[i][j] == max(t for _, _, t in p.candidats(i, j).values())
+        assert p.origines(i, j) and expliquer_case(p, i, j)
     etapes = etapes_traceback(p)
     fin, r = etapes[-1], p.resultat
     assert (fin["ligne_a"], fin["ligne_b"]) == (r["ligne_a"], r["ligne_b"])
@@ -58,7 +53,6 @@ def test_proprietes(p):
     # score recalculé colonne par colonne sur l'alignement reconstruit
     assert r["score"] == sum(p.indel if "-" in (x, y) else p.match if x == y else p.mismatch
                              for x, y in zip(fin["ligne_a"], fin["ligne_b"]))
-    assert set(corriger(p, copie(p)).values()) == {JUSTE}
 
 
 def test_traceback_pas_a_pas():
@@ -85,45 +79,6 @@ def test_traceback_local():
     assert len(seule) == 1 and "aucun alignement" in seule[0]["texte"]
 
 
-def test_erreur_et_report():
-    # (0, 2) faux ; (1, 2) = -1 + ... : avec 5 au-dessus, le calcul honnête donne 5 - 1 = 4
-    valeurs = {**copie(GLOBAL), (0, 2): 5, (1, 2): 4}
-    etats = corriger(GLOBAL, valeurs)
-    assert etats[0, 2] == FAUX and etats[1, 2] == REPORT and etats[1, 1] == JUSTE
-    texte = diagnostiquer(GLOBAL, 1, 2, valeurs)
-    assert "ton calcul est bon" in texte and "ligne –, colonne G2" in texte
-
-
-@pytest.mark.parametrize("p, case, valeur, extrait", [
-    (GLOBAL, (0, 2), 0, "comme en local"),
-    (GLOBAL, (0, 2), -1, "un seul indel"),
-    (GLOBAL, (0, 2), 2, "pas le signe"),
-    (GLOBAL, (1, 2), -3, "le calcul par le haut"),
-    (GLOBAL, (1, 2), 1, "sans ajouter l'indel"),
-    (GLOBAL, (1, 1), -1, "les deux lettres sont identiques"),
-    (GLOBAL, (2, 2), 2, "les lettres diffèrent"),
-    (Probleme("C", "A"), (1, 1), 0, "sans ajouter le mismatch"),
-    (Probleme("C", "A"), (1, 1), 0, "n'existe qu'en local"),
-    (LOCAL, (1, 1), -1, "oublié le plancher"),
-    (LOCAL, (2, 1), 0, "au moins un déplacement"),
-    (LOCAL, (0, 2), -2, "cumulé les indels comme en global"),
-    (GLOBAL, (1, 1), 9, "je ne reconnais pas"),
-])
-def test_causes(p, case, valeur, extrait):
-    valeurs = {**copie(p), case: valeur}
-    assert corriger(p, valeurs)[case] == FAUX
-    texte = diagnostiquer(p, *case, valeurs)
-    assert extrait in texte
-    assert texte.count("Erreur probable") <= 1 and texte.count("possibilité") <= 1
-
-
-def test_indice_ne_donne_pas_la_reponse():
-    assert "remplis d'abord" in indice(GLOBAL, 1, 1, {(0, 1): -1})
-    texte = indice(GLOBAL, 1, 1, {(0, 1): -1, (1, 0): -1})
-    assert texte.count("= ?") == 3 and "= 1" not in texte
-    assert "0 + 1" in texte and "−1 − 1" in texte
-
-
 def test_sequences_refusees():
     assert nettoyer(" ac g\n") == "ACG"
     verifier_sequences("A" * LONGUEUR_MAX, "A")
@@ -131,12 +86,6 @@ def test_sequences_refusees():
                           ("A" * (LONGUEUR_MAX + 1), "A", "maximum")):
         with pytest.raises(ValueError, match=extrait):
             verifier_sequences(a, b)
-
-
-def test_exercice_aleatoire():
-    for graine in range(50):
-        a, b = exercice_aleatoire(random.Random(graine))
-        assert len(a) == 5 and len(b) == 4 and set(a + b) <= set("ACGT")
 
 
 # ------------------------------------------------ semi-global, remplissage, choix du chemin
@@ -177,10 +126,16 @@ def test_remplissage_pas_a_pas():
     assert "gratuits" in etapes_remplissage(SEMI)[0]["texte"]
     assert "n'importe où" in etapes_remplissage(LOCAL)[0]["texte"]
     assert all(est_remplie(etapes_traceback(GLOBAL)[0], i, j) for i in range(3) for j in range(3))
+    assert "gratuits" in expliquer_case(SEMI, 2, 0)
 
 
-def test_bords_en_semi_global():
-    valeurs = {(0, 2): -2}
-    assert corriger(SEMI, valeurs) == {(0, 2): FAUX}
-    assert "comme en global. En semi-global" in diagnostiquer(SEMI, 0, 2, valeurs)
-    assert "gratuits" in indice(SEMI, 0, 2, {}) and "gratuits" in expliquer_case(SEMI, 2, 0)
+# ------------------------------------------------ enregistrement dans une session
+def test_probleme_enregistre():
+    p = Probleme("AG", "AC", "local", 2, -3, -1)
+    d = probleme_vers_dict(p)
+    assert probleme_depuis_dict(d) == p
+    for champs in ({"mode": "autre"}, {"match": "1"}, {"match": True}, {"indel": 1}, {"mismatch": -21}, {"a": 3}):
+        with pytest.raises(ValueError, match="illisibles"):
+            probleme_depuis_dict({**d, **champs})
+    with pytest.raises(ValueError, match="séquence B"):
+        probleme_depuis_dict({**d, "b": ""})

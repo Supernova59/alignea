@@ -15,7 +15,7 @@ def test_mentions_et_licence():
     assert version.LICENCE == "GPL-3.0-or-later"
     assert version.DEPOT.startswith("https://github.com/")
     texte = " ".join(version.AVERTISSEMENTS)
-    for mot in ("pédagogique", "premier ATG", "Jukes-Cantor", "horloge moléculaire", "télémétrie"):
+    for mot in ("pas un outil de diagnostic", "premier ATG", "Jukes-Cantor", "horloge moléculaire", "télémétrie"):
         assert mot in texte
 
 

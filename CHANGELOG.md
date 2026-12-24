@@ -10,11 +10,9 @@ versions : [SemVer](https://semver.org/lang/fr/).
   trois vitesses et navigation au clavier. Chaque étape montre les cases lues, le calcul et une explication.
 - Mode semi-global dans la matrice, et choix entre tous les chemins optimaux (200 affichés au plus, nombre
   exact toujours indiqué).
-- Mode exercice à trois niveaux, avec numéro d'exercice reproductible : matrice, chemin, score et alignement.
-  Les erreurs de calcul sont distinguées des erreurs reportées ; indices progressifs, solution à la demande, bilan.
 - Comparaison A/B/C : onglet « Régions communes » (aux trois, ou à deux avec un segment absent de la
   troisième), positions exactes, chevauchements expliqués, carte, export CSV et figure.
-- Rapport HTML : matrice expliquée ou exercice, et régions communes. Les sessions gardent l'exercice en cours.
+- Rapport HTML : matrice expliquée et régions communes. Les sessions gardent la matrice.
 - README en anglais.
 
 ### Modifié

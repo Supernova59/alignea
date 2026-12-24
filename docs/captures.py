@@ -98,14 +98,6 @@ def main():
     page.definir_sequences("ACGTACG", "ACTACG")
     page.deroule.aller(page.deroule.debut_retour + 3)
     capturer(cours, "programmation-dynamique.png")
-    page.definir_sequences("ACGT", "AGT")
-    page.exercer.setChecked(True)
-    for i, j in page.probleme.cases():
-        page.table.item(i, j).setText(str(page.probleme.matrice[i][j]))
-    page.table.item(1, 2).setText("1")          # indel oublié
-    page.table.item(1, 3).setText("0")          # erreur reportée
-    page.exercice.verifier_matrice()
-    capturer(cours, "exercice.png")
 
 
 try:

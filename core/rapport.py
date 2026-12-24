@@ -8,7 +8,7 @@ from itertools import groupby
 
 from core.comparaison import pourcentage_identite
 from core.export import milieu_alignement
-from core import pedagogie as pg
+from core import pas_a_pas as pg
 from core.msa import texte_alignement
 from core.regions import CLES, EXPLICATION, NOMS, chevauchement, texte_positions
 from core.version import DEPOT, NOM, VERSION
@@ -82,7 +82,7 @@ pre.seq{white-space:pre-wrap;overflow-wrap:anywhere}
 .i{color:var(--id)}.d{color:var(--diff)}.g{color:var(--gap)}
 img{max-width:100%;background:#fff}figure{margin:1rem 0}figcaption,footer{color:var(--discret);font-size:.9rem}
 table.pd{margin-top:1rem}table.pd td,table.pd th{text-align:center;min-width:2.6rem}td.ch{outline:3px solid var(--id);outline-offset:-3px;font-weight:bold}
-td .f{color:var(--discret);font-size:.75rem;display:block;line-height:1}td.faux{outline:3px solid var(--diff);outline-offset:-3px}
+td .f{color:var(--discret);font-size:.75rem;display:block;line-height:1}
 @media print{body{margin:0}pre{white-space:pre-wrap}}
 """
 
@@ -108,7 +108,7 @@ def _tableau(paires):
                                for k, v in paires) + "</table>"
 
 
-# ---------------------------------------------------------------- sections pédagogiques et régions
+# ---------------------------------------------------------------- matrice et régions
 _FLECHES = {pg.DIAGONALE: "↖", pg.HAUT: "↑", pg.GAUCHE: "←"}
 
 
@@ -123,10 +123,6 @@ def _matrice_html(p, contenu):
             cases.append(f'<td class="{classe}">{valeur}<span class="f">{note}</span></td>')
         lignes.append(f"<tr><th>{escape(pg.titre_ligne(p, i))}</th>{''.join(cases)}</tr>")
     return '<div style="overflow-x:auto"><table class="pd">' + "".join(lignes) + "</table></div>"
-
-
-def _bareme_pd(p):
-    return [("Mode", p.mode), ("Barème", f"match {p.match}, mismatch {p.mismatch}, indel {p.indel}")]
 
 
 def _paragraphes(etapes):
@@ -144,7 +140,8 @@ def section_pd(p, chemin=None):
         return pg.nombre(p.matrice[i][j]), fleches + (" •" if (i, j) in marquees else ""), (
             "ch" if (i, j) in marquees else "")
     morceaux = ["<h2>Programmation dynamique</h2>",
-                _tableau([*_bareme_pd(p), ("Score", pg.nombre(p.resultat["score"])),
+                _tableau([("Mode", p.mode), ("Barème", f"match {p.match}, mismatch {p.mismatch}, indel {p.indel}"),
+                          ("Score", pg.nombre(p.resultat["score"])),
                           ("Chemins optimaux", total)]),
                 _matrice_html(p, contenu),
                 "<p>Les flèches indiquent d'où vient chaque valeur. Les cases marquées • et encadrées forment "
@@ -158,29 +155,6 @@ def section_pd(p, chemin=None):
                                                             f" On passe à la case {pg.nom_case(p, *e['case'])}.")}
                                for e in pg.etapes_traceback(p, chemin or None)]), "</details>"]
     return "\n".join(morceaux)
-
-
-def section_exercice(e):
-    """Copie de l'étudiant et bilan. Les cases fausses sont signalées, pas corrigées."""
-    p, etats = e.probleme, e.etats()
-    signes = {pg.JUSTE: "✓", pg.FAUX: "✗ erreur", pg.REPORT: "↯ report"}
-
-    def contenu(i, j):
-        if not (i or j):
-            return "0", "", ""
-        case, valeur = (i, j), e.valeurs.get((i, j))
-        note = "donnée" if case in e.donnees else signes.get(etats.get(case), "")
-        return ("" if valeur is None else pg.nombre(valeur)), note, (
-            "faux" if etats.get(case) in (pg.FAUX, pg.REPORT) else "")
-    origine = [("Exercice", f"niveau {e.niveau}, n° {e.graine}")] if e.niveau else []
-    reponses = []
-    if e.score is not None:
-        reponses.append(("Score donné", pg.nombre(e.score)))
-    if e.ligne_a or e.ligne_b:
-        reponses += [("Ligne A donnée", e.ligne_a), ("Ligne B donnée", e.ligne_b)]
-    return "\n".join(["<h2>Exercice de programmation dynamique</h2>", _tableau(origine + _bareme_pd(p)),
-                      _matrice_html(p, contenu), _tableau(reponses) if reponses else "",
-                      "<h3>Bilan</h3>", f"<pre>{escape(chr(10).join(e.bilan()))}</pre>"])
 
 
 def section_regions(regions, identifiants, longueur_min, maximum=200):
@@ -208,7 +182,7 @@ def rapport_html(sequences, alignement=None, figures=(), date=None, multiple=Non
     pos_a, pos_b (positions de core.alignement.aligner_complet), ou None.
     figures : [(titre, légende, octets PNG)].
     multiple : (alignement multiple, outil) de core.msa.aligner_et_decrire, ou None.
-    complements : morceaux HTML déjà prêts (section_pd, section_exercice, section_regions)."""
+    complements : morceaux HTML déjà prêts (section_pd, section_regions)."""
     morceaux = [f"<h1>Rapport d'analyse {NOM}</h1>",
                 _tableau([("Application", f"{NOM} {VERSION}")]
                          + ([("Date", date.strftime("%Y-%m-%d %H:%M"))] if date else [])),
@@ -239,7 +213,7 @@ def rapport_html(sequences, alignement=None, figures=(), date=None, multiple=Non
                         f'<img alt="{escape(titre)}" src="data:image/png;base64,{donnees}">'
                         f"<figcaption>{escape(legende)}</figcaption></figure>")
     morceaux.append(f'<footer><hr><p>Produit par <a href="{DEPOT}">{NOM} {VERSION}</a>. '
-                    "Outil pédagogique et exploratoire, pas un outil de diagnostic.</p></footer>")
+                    "Outil exploratoire, pas un outil de diagnostic.</p></footer>")
     return ('<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>Rapport {NOM}</title><style>{STYLE}</style></head><body>\n"

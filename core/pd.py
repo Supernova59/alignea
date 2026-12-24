@@ -64,17 +64,14 @@ class Probleme:
         a, b = self.lettres(i, j)
         return self.match if a == b else self.mismatch
 
-    def candidats(self, i, j, valeurs=None):
-        """{déplacement: (valeur de la case de départ, coût ajouté, total)} pour la case (i, j).
-        `valeurs` : cases remplies par l'étudiant, préférées à la vraie matrice."""
-        def lire(*case):
-            return (valeurs or {}).get(case, self.matrice[case[0]][case[1]])
+    def candidats(self, i, j):
+        """{déplacement: (valeur de la case de départ, coût ajouté, total)} pour la case (i, j)."""
         if not (i and j) and (self.mode != GLOBAL or i == j):
             return {ZERO: (0, 0, 0)}
         c = {}
         for nom, (di, dj) in PAS.items():
             if i >= di and j >= dj:
-                depart = lire(i - di, j - dj)
+                depart = self.matrice[i - di][j - dj]
                 cout = self.substitution(i, j) if nom == DIAGONALE else self.indel
                 c[nom] = (depart, cout, depart + cout)
         if self.mode == LOCAL:

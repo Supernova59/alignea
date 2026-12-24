@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from core.alignement import type_sequence
 from core.export import fasta_aligne
-from core.rapport import rapport_html, section_regions, table_alignement, vers_csv
+from core.rapport import rapport_html, section_pd, section_regions, table_alignement, vers_csv
 from gui.dialogues import avertir, message
 
 
@@ -113,7 +113,7 @@ class ExportMixin:
         cours = getattr(self, "_cours", None)
         p = cours.page_pd.probleme if cours is not None else None
         if p and (p.a, p.b) == (a.upper(), b.upper()):
-            complements.append(cours.page_pd.section_rapport())
+            complements.append(section_pd(p, cours.page_pd.deroule.chemin))
         trio = getattr(self, "_trio", None)
         regions = trio.page_regions if trio is not None else None
         if regions and regions.regions and [s.upper() for s in regions.sequences[:2]] == [a.upper(), b.upper()]:

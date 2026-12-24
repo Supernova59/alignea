@@ -33,7 +33,7 @@ class FenetreAPropos(FenetreOutil):
         composants = " · ".join(f"{k} {v}" for k, v in versions_composants().items())
         texte = QLabel(
             f"<h2>{NOM} {VERSION}</h2>"
-            f"<p>Bio-informatique pour l'enseignement (alignements, dotplot, BLAST, "
+            f"<p>Outils de bio-informatique (alignements, dotplot, BLAST, "
             f"phylogénie…).</p>"
             f"<p>Licence : {LICENCE}<br>"
             f'Code source : <a href="{DEPOT}">{DEPOT}</a></p>'
