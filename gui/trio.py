@@ -18,6 +18,7 @@ from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
                            taille_acceptee, unique)
 from gui.exports import exporter_csv
+from gui.regions import PageRegions
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -49,6 +50,8 @@ class DialogueTrio(FenetreOutil):
         self.tache_c = None
         self.recherche = None
         self.seq_c = None
+        self.page_regions = None        # onglet « Régions communes » de la dernière comparaison
+        self.longueur_region = None     # longueur minimale choisie, None : selon la nature des séquences
         self.setWindowTitle("Comparaison de 3 séquences (A, B, C)")
         self.resize(760, 640)
         layout = QVBoxLayout(self)
@@ -175,7 +178,8 @@ class DialogueTrio(FenetreOutil):
             return
         bareme = {k: v.value() for k, v in self.fenetre.params.items()}
         self.btn_go.setEnabled(False)
-        self.onglets.clear()
+        self._vider_onglets()
+        self.sequences_comparees = [seqs["A"], seqs["B"], self.seq_c]
         self.onglets.addTab(QLabel("Calcul en cours…"), "Résumé")
         self.tache = Travailleur(_calculer, sequences, self.mode.currentText(),
                                  bareme, self.fenetre.spin.value(), self.chk_auto.isChecked(),
@@ -187,18 +191,26 @@ class DialogueTrio(FenetreOutil):
     def _echec(self, message):
         self.tache.wait()
         self.btn_go.setEnabled(True)
-        self.onglets.clear()
+        self._vider_onglets()
         self.onglets.addTab(QLabel(f"Erreur : {message}"), "Résumé")
 
     def _fin(self, resultat):
         self.tache.wait()
         self.btn_go.setEnabled(True)
         resultats, matrices = resultat
-        self.onglets.clear()
+        self._vider_onglets()
         self.onglets.addTab(self._page_resume(resultats), "Résumé")
         for r in resultats:
             self.onglets.addTab(self._page_paire(r, matrices.get((r["a"], r["b"]))),
                                 f"{r['a'][0]}–{r['b'][0]}")
+        self.page_regions = PageRegions(self, *self.sequences_comparees)
+        self.onglets.addTab(self.page_regions, "Régions communes")
+
+    def _vider_onglets(self):
+        if self.page_regions is not None:
+            self.page_regions.attendre()        # aucun QThread détruit en cours
+            self.page_regions = None
+        self.onglets.clear()
 
     def _page_resume(self, resultats):
         page = QWidget()
@@ -270,6 +282,8 @@ class DialogueTrio(FenetreOutil):
         for tache in (self.tache, self.tache_c):
             if tache is not None and tache.isRunning():
                 tache.wait(10000)
+        if self.page_regions is not None:
+            self.page_regions.attendre()
         if self.recherche is not None:
             self.page_recherche.attendre()
 

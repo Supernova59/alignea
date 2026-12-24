@@ -1,0 +1,197 @@
+"""Onglet « Régions communes » de la comparaison A/B/C : carte, tableau des positions, exports.
+Critère et calcul : core/regions.py."""
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from matplotlib.patches import Patch
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSpinBox, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
+
+from core.processus import executer
+from core.regions import (CATEGORIES, CLES, EXPLICATION, couverture, longueur_par_defaut, regions_communes,
+                          table_regions, texte_positions)
+from gui.exports import exporter_csv, exporter_figure
+from gui.theme import police_mono
+from gui.travailleur import Travailleur
+
+LIGNES_MAX = 500
+NOMS = {"ABC": "A, B et C", "AB": "A et B seulement", "AC": "A et C seulement", "BC": "B et C seulement"}
+# hachures différentes : lisible sans distinguer les couleurs, ou imprimé en noir et blanc
+STYLES = {"ABC": ("#0b5d3b", ""), "AB": ("#7fb5e6", "////"), "AC": ("#f0c05a", "...."), "BC": ("#dd9cc4", "xxxx")}
+
+
+def tracer_regions(figure, regions, longueurs, noms, choisie=None):
+    """Une bande par séquence : régions des trois au centre, régions de deux au-dessus. `choisie` : région
+    encadrée. Sans dépendance à PySide6."""
+    figure.clear()
+    ax = figure.add_subplot(111)
+    for rang, cle in enumerate(reversed(CLES)):
+        ax.barh(rang, longueurs[cle], height=0.3, left=0.5, color="#eceef1", edgecolor="#5f6670", linewidth=0.8)
+        for r in regions:
+            couleur, hachure = STYLES[r["categorie"]]
+            trois = r["categorie"] == "ABC"
+            y, hauteur = (rang, 0.3) if trois else (rang + 0.27, 0.2)
+            for debut, fin in r["positions"][cle]:
+                ax.barh(y, fin - debut + 1, height=hauteur, left=debut - 0.5, color=couleur, hatch=hachure,
+                        edgecolor="#2b2b2b" if hachure else couleur, linewidth=0.3)
+                if r is choisie:
+                    ax.barh(y, fin - debut + 1, height=hauteur + 0.12, left=debut - 0.5, fill=False,
+                            edgecolor="#000000", linewidth=2.2)
+    ax.set_yticks(range(3), [f"{cle}  {noms[cle][:18]}" for cle in reversed(CLES)])
+    ax.set_ylim(-0.4, 2.6)
+    ax.set_xlim(0, max(longueurs.values()) + 1)
+    ax.set_xlabel("position")
+    for cote in ("top", "right", "left"):
+        ax.spines[cote].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    presentes = [c for c in CATEGORIES if any(r["categorie"] == c for r in regions)]
+    if presentes:
+        ax.legend(handles=[Patch(facecolor=STYLES[c][0], hatch=STYLES[c][1], edgecolor="#2b2b2b", linewidth=0.3,
+                                 label=NOMS[c]) for c in presentes],
+                  loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, frameon=False, fontsize=8)
+
+
+class PageRegions(QWidget):
+    def __init__(self, dialogue, a, b, c):
+        """a, b, c : (identifiant, séquence)."""
+        super().__init__()
+        self.dialogue = dialogue
+        self.identifiants = {cle: e[0] for cle, e in zip(CLES, (a, b, c))}
+        self.sequences = [e[1] for e in (a, b, c)]
+        self.regions = []
+        self.tache = None
+        self.a_refaire = False
+
+        self.longueur = QSpinBox()
+        self.longueur.setRange(2, 200)
+        self.longueur.setSuffix(" lettres")
+        self.longueur.setValue(dialogue.longueur_region or longueur_par_defaut(self.sequences))
+        self.longueur.setAccessibleName("Longueur minimale d'une région")
+        self.btn_csv = QPushButton("CSV…")
+        self.btn_figure = QPushButton("Figure (PNG/SVG)…")
+        barre = dialogue.fenetre.statusBar()
+        self.btn_csv.clicked.connect(lambda: exporter_csv(
+            self, table_regions(self.regions, self.identifiants), barre))
+        self.btn_figure.clicked.connect(lambda: exporter_figure(
+            self, self.figure, "Exporter les régions communes", barre))
+        ligne = QHBoxLayout()
+        ligne.addWidget(QLabel("Longueur minimale d'une région :"))
+        for w in (self.longueur, self.btn_csv, self.btn_figure):
+            ligne.addWidget(w)
+        ligne.addStretch(1)
+        self.explication = QLabel()
+        self.explication.setObjectName("note")
+        self.explication.setWordWrap(True)
+        self.resume = QLabel()
+        self.resume.setWordWrap(True)
+        self.figure = Figure(figsize=(6, 2.4), layout="constrained")
+        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas.setMinimumHeight(190)
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["Commune à", "Longueur", "Positions en A", "Positions en B",
+                                              "Positions en C", "Segment"])
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.itemSelectionChanged.connect(self._dessiner)
+
+        disposition = QVBoxLayout(self)
+        disposition.addLayout(ligne)
+        disposition.addWidget(self.explication)
+        disposition.addWidget(self.resume)
+        disposition.addWidget(self.canvas, 2)
+        disposition.addWidget(self.table, 3)
+
+        # une rafale de clics sur la flèche ne lance qu'un calcul
+        self.delai = QTimer(self, singleShot=True, interval=250)
+        self.delai.timeout.connect(self.calculer)
+        self.longueur.valueChanged.connect(self._longueur_changee)
+        self.calculer()
+
+    def _longueur_changee(self, valeur):
+        self.dialogue.longueur_region = valeur
+        self.delai.start()
+
+    def calculer(self):
+        if self.tache is not None and self.tache.isRunning():
+            self.a_refaire = True
+            return
+        self.delai.stop()
+        n = self.longueur.value()
+        self.explication.setText(EXPLICATION.format(n=n))
+        self.resume.setText("Calcul en cours…")
+        for b in (self.btn_csv, self.btn_figure):
+            b.setEnabled(False)
+        a, b, c = (len(s) for s in self.sequences)
+        self.tache = Travailleur(executer, 2 * (a * b + a * c + b * c), regions_communes, *self.sequences, n)
+        self.tache.termine.connect(self._fin)
+        self.tache.echec.connect(self._echec)
+        self.tache.start()
+
+    def _libere(self):
+        self.tache.wait()
+        if self.a_refaire:
+            self.a_refaire = False
+            self.calculer()
+            return False
+        return True
+
+    def _echec(self, texte):
+        if self._libere():
+            self.resume.setText(f"Erreur : {texte}")
+
+    def _fin(self, regions):
+        if not self._libere():
+            return
+        self.regions = regions
+        trois = sum(r["categorie"] == "ABC" for r in regions)
+        phrases = [f"{trois} région(s) commune(s) aux trois, {len(regions) - trois} commune(s) à deux seulement."]
+        if regions:
+            phrases.append("Part couverte par les régions communes aux trois : " + ", ".join(
+                f"{cle} {100 * couverture(regions, cle)[0] / len(s):.0f} %"
+                for cle, s in zip(CLES, self.sequences)) + ". Clique sur une ligne pour l'encadrer sur la carte.")
+        else:
+            phrases.append("Essaie une longueur plus petite, ou regarde les alignements par paire.")
+        if len(regions) > LIGNES_MAX:
+            phrases.append(f"Le tableau montre les {LIGNES_MAX} premières ; le CSV les contient toutes.")
+        self.resume.setText(" ".join(phrases))
+        self.table.blockSignals(True)
+        self.table.clearContents()
+        self.table.setRowCount(min(len(regions), LIGNES_MAX))
+        for i, r in enumerate(regions[:LIGNES_MAX]):
+            valeurs = [NOMS[r["categorie"]], str(r["longueur"]),
+                       *(texte_positions(r["positions"][k]) for k in CLES), r["mot"]]
+            for j, v in enumerate(valeurs):
+                item = QTableWidgetItem(v)
+                if j == 1:
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if j == 5:
+                    item.setFont(police_mono())
+                self.table.setItem(i, j, item)
+        self.table.resizeColumnsToContents()
+        for j in range(5):
+            self.table.setColumnWidth(j, min(self.table.columnWidth(j), 220))
+        self.table.clearSelection()
+        self.table.blockSignals(False)
+        self._dessiner()
+        for b in (self.btn_csv, self.btn_figure):
+            b.setEnabled(bool(regions))
+
+    def _dessiner(self):
+        lignes = self.table.selectionModel().selectedRows()
+        choisie = self.regions[lignes[0].row()] if lignes and self.regions else None
+        # au-delà, la carte serait illisible et lente à dessiner : les plus longues d'abord
+        visibles = sorted(self.regions, key=lambda r: -r["longueur"])[:LIGNES_MAX]
+        if choisie is not None and not any(r is choisie for r in visibles):
+            visibles.append(choisie)
+        tracer_regions(self.figure, visibles, {k: len(s) for k, s in zip(CLES, self.sequences)},
+                       self.identifiants, choisie)
+        self.canvas.draw_idle()
+
+    def attendre(self):
+        self.a_refaire = False
+        self.delai.stop()
+        if self.tache is not None and self.tache.isRunning():
+            self.tache.wait(10000)

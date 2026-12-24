@@ -1,0 +1,121 @@
+"""Régions communes A/B/C : cas construits à la main, puis comparaison avec une force brute qui
+applique la définition mot à mot (tous les segments de toutes les séquences)."""
+import random
+
+import pytest
+
+from core.rapport import vers_csv
+from core.regions import (CATEGORIES, CLES, couverture, longueur_par_defaut, positions,
+                          regions_communes, table_regions, texte_positions)
+
+
+def resume(regions):
+    return [(r["categorie"], r["mot"], *(r["positions"][k] for k in CLES)) for r in regions]
+
+
+# ------------------------------------------------ cas construits à la main
+def test_une_region_de_chaque_categorie():
+    #   GATTACA dans les trois ; CCCC dans A et B ; TGTGT dans A et C ; AAGAA dans B et C
+    a, b, c = "GATTACACCCCTGTGT", "AAGAAGATTACAACCCC", "TGTGTGATTACAAGAA"
+    r = resume(regions_communes(a, b, c, 4))
+    assert ("ABC", "GATTACA", [(1, 7)], [(6, 12)], [(6, 12)]) in r
+    assert ("AC", "TGTGT", [(12, 16)], [], [(1, 5)]) in r
+    # B et C : GATTACAA dépasse la région commune aux trois d'une lettre ; seule la fin est propre à deux
+    assert ("BC", "ACAA", [], [(10, 13)], [(10, 13)]) in r
+    assert ("BC", "AAGAA", [], [(1, 5)], [(12, 16)]) in r
+    assert ("AB", "ACCCC", [(7, 11)], [(13, 17)], []) in r
+    assert [x[0] for x in r] == sorted((x[0] for x in r), key=CATEGORIES.index)
+
+
+def test_commun_a_deux_autour_d_un_mot_commun_aux_trois():
+    # A = B = TTTTTGGGGGCCCCC ; C ne partage que GGGGG
+    a = "TTTTTGGGGGCCCCC"
+    assert resume(regions_communes(a, a, "AAGGGGGAA", 5)) == [
+        ("ABC", "GGGGG", [(6, 10)], [(6, 10)], [(3, 7)]),
+        ("AB", "TTTTTGGGG", [(1, 9)], [(1, 9)], []),
+        ("AB", "GGGGCCCCC", [(7, 15)], [(7, 15)], [])]
+
+
+def test_repetitions_et_ordre_different():
+    # ACGT deux fois dans A ; TTGCA et ACGT dans l'ordre inverse en C
+    r = resume(regions_communes("ACGTCACGT", "GGACGTGG", "CCACGTCC", 4))
+    assert r[0] == ("ABC", "ACGT", [(1, 4), (6, 9)], [(3, 6)], [(3, 6)])
+    r = resume(regions_communes("AATTGCACCACGT", "AATTGCACCACGT", "ACGTTTGCA", 5))
+    assert ("ABC", "TTGCA", [(3, 7)], [(3, 7)], [(5, 9)]) in r
+
+
+def test_une_difference_coupe_la_region():
+    r = resume(regions_communes("ACGTACGGTT", "ACGTTCGGTT", "ACGTGCGGTT", 4))
+    assert r == [("ABC", "CGGTT", [(6, 10)], [(6, 10)], [(6, 10)]), ("ABC", "ACGT", *[[(1, 4)]] * 3)]
+
+
+def test_lettres_ambigues_et_casse():
+    assert regions_communes("NNNNNN", "NNNNNN", "NNNNNN", 3) == []
+    assert regions_communes("MXXXXL", "MXXXXL", "MXXXXL", 3) == []
+    # dans une protéine, N est l'asparagine
+    assert regions_communes("MKNNW", "mknnw", "MKNNW", 5)[0]["mot"] == "MKNNW"
+
+
+def test_rien_en_commun_et_entrees_invalides():
+    assert regions_communes("AAAAA", "CCCCC", "GGGGG", 3) == []
+    for sequences, n in ((("", "A", "A"), 3), (("AC", "AC", "AC"), 1)):
+        with pytest.raises(ValueError):
+            regions_communes(*sequences, n)
+
+
+# ------------------------------------------------ force brute
+def force_brute(sequences, n):
+    s = dict(zip(CLES, sequences))
+    segments = {k: {x[i:j] for i in range(len(x)) for j in range(i + n, len(x) + 1)} for k, x in s.items()}
+    attendu = set()
+    for categorie in CATEGORIES:
+        absentes = [k for k in CLES if k not in categorie]
+        candidats = {m for m in set.intersection(*(segments[k] for k in categorie))
+                     if not any(m[i:i + n] in s[k] for k in absentes for i in range(len(m) - n + 1))}
+        for m in candidats:
+            def couvert(x, debut):
+                """L'occurrence est-elle contenue dans celle d'un candidat plus long ?"""
+                return any(x[i:j] in candidats for i in range(debut + 1) for j in range(debut + len(m), len(x) + 1)
+                           if j - i > len(m))
+            if any(not couvert(s[k], d) for k in categorie for d in range(len(s[k])) if s[k].startswith(m, d)):
+                attendu.add((categorie, m))
+    return attendu
+
+
+@pytest.mark.parametrize("graine", range(6))
+def test_contre_la_force_brute(graine):
+    h = random.Random(graine)
+    for _ in range(40):
+        alphabet = h.choice(["AC", "ACG", "ACGT"])
+        base = "".join(h.choice(alphabet) for _ in range(12))
+        sequences = []
+        for _ in CLES:
+            x = list(base)
+            for _ in range(h.randint(0, 4)):
+                x[h.randrange(len(x))] = h.choice(alphabet)
+            sequences.append("".join(x[h.randint(0, 3):h.randint(8, 12)]))
+        n = h.randint(2, 4)
+        regions = regions_communes(*sequences, n)
+        assert {(r["categorie"], r["mot"]) for r in regions} == force_brute(sequences, n), (sequences, n)
+        assert len(regions) == len({(r["categorie"], r["mot"]) for r in regions})
+        for r in regions:
+            for k, x in zip(CLES, sequences):
+                assert all(x[d - 1:f] == r["mot"] for d, f in r["positions"][k])
+                assert bool(r["positions"][k]) == (k in r["categorie"])
+
+
+# ------------------------------------------------ présentation
+def test_positions_couverture_export():
+    assert positions("AA", "AAAA") == [(1, 2), (2, 3), (3, 4)]
+    assert texte_positions([(1, 4), (6, 9)]) == "1–4, 6–9" and texte_positions([]) == "—"
+    a = "TTTTTGGGGGCCCCC"
+    regions = regions_communes(a, a, "AAGGGGGAA", 5)
+    # en A : GGGGG (5) ; 1–9 et 7–15 couvrent les 15 positions
+    assert couverture(regions, "A") == (5, 15) and couverture(regions, "C") == (5, 0)
+    csv = vers_csv(*table_regions(regions, {"A": "x", "B": "y", "C": "z"})).splitlines()
+    assert csv[1] == "trois,x + y + z,5,6-10,6-10,3-7,GGGGG"
+    assert csv[2] == "deux seulement,x + y,9,1-9,1-9,,TTTTTGGGG"
+
+
+def test_longueur_par_defaut():
+    assert longueur_par_defaut(["ACGT"] * 3) == 10 and longueur_par_defaut(["ACGT", "MKV", "MKV"]) == 4

@@ -1,0 +1,111 @@
+"""Régions communes à trois séquences A, B et C, par mots identiques. Logique pure, sans Qt.
+
+Critère (L : longueur minimale choisie par l'utilisateur) :
+- région commune aux trois : segment identique dans A, B et C, d'au moins L lettres et aussi long
+  que possible ;
+- région commune à deux seulement, par exemple A et B : segment identique dans A et B, d'au moins
+  L lettres et aussi long que possible, dont aucun mot de L lettres n'existe dans C.
+
+« Aussi long que possible » : dans au moins une des séquences, à un endroit au moins, ce segment ne
+fait pas partie d'un segment plus long de la même catégorie. Toutes les positions du segment sont
+données. L'ordre des régions n'a pas besoin d'être le même dans les trois séquences. Les lettres
+ambiguës (N en ADN, X en protéine) ne sont identiques à rien."""
+from core.alignement import type_sequence
+
+CLES = ("A", "B", "C")
+CATEGORIES = ("ABC", "AB", "AC", "BC")
+LONGUEUR_ADN, LONGUEUR_PROTEINE = 10, 4
+EXPLICATION = (
+    "Une région est un segment identique, lettre pour lettre, d'au moins {n} lettres et aussi long que possible.\n"
+    "• Commune aux trois : elle existe dans A, B et C.\n"
+    "• Commune à deux seulement : elle existe dans ces deux séquences, et aucun de ses mots de {n} lettres "
+    "n'existe dans la troisième.\n"
+    "Une seule différence coupe une région en deux : pour des séquences éloignées, l'alignement en dit plus. "
+    "Plus la longueur minimale est petite, plus il y a de ressemblances dues au hasard.")
+
+
+def longueur_par_defaut(sequences):
+    return LONGUEUR_ADN if all(type_sequence(s) == "nucleotide" for s in sequences) else LONGUEUR_PROTEINE
+
+
+def _plus_longs(x, y):
+    """Pour chaque position de x, longueur du plus long mot commençant là et présent dans y."""
+    sortie, n = [], 0
+    for p in range(len(x)):
+        n = max(n - 1, 0)           # le mot précédent, privé de sa première lettre, est dans y
+        while p + n < len(x) and x[p:p + n + 1] in y:
+            n += 1
+        sortie.append(n)
+    return sortie
+
+
+def positions(mot, sequence):
+    """Toutes les positions (début, fin) du mot, en base 1, fin incluse, chevauchements compris."""
+    sortie, p = [], sequence.find(mot)
+    while p >= 0:
+        sortie.append((p + 1, p + len(mot)))
+        p = sequence.find(mot, p + 1)
+    return sortie
+
+
+def regions_communes(a, b, c, longueur_min):
+    """Liste de dicts, les plus longues d'abord dans chaque catégorie : categorie ('ABC', 'AB', 'AC',
+    'BC'), mot, longueur, positions {'A': [(début, fin), …], …} (vide si absente)."""
+    if longueur_min < 2:
+        raise ValueError("la longueur minimale est de 2 lettres")
+    sequences = dict(zip(CLES, (a.upper(), b.upper(), c.upper())))
+    if not all(sequences.values()):
+        raise ValueError("il faut trois séquences")
+    ambigue = "N" if all(type_sequence(s) == "nucleotide" for s in sequences.values()) else "X"
+    # un caractère différent par séquence : une lettre ambiguë n'est identique à aucune autre
+    s = {cle: seq.replace(ambigue, cle.lower()) for cle, seq in sequences.items()}
+    communs = {(x, y): _plus_longs(s[x], s[y]) for x in CLES for y in CLES if x != y}
+
+    regions = []
+    for categorie in CATEGORIES:
+        absente = next((k for k in CLES if k not in categorie), None)
+        mots = set()
+        for x in categorie:
+            autres = [communs[x, y] for y in categorie if y != x]
+            fin_precedente = 0
+            # limite[p] : fin du plus long segment partant de p sans mot de L lettres de l'absente
+            limite = len(s[x])
+            limites = [0] * len(s[x])
+            for p in range(len(s[x]) - 1, -1, -1):
+                if absente and communs[x, absente][p] >= longueur_min:
+                    limite = p + longueur_min - 1
+                limites[p] = limite
+            for p in range(len(s[x])):
+                fin = min(p + min(n[p] for n in autres), limites[p])
+                if fin > fin_precedente and fin - p >= longueur_min:
+                    mots.add(s[x][p:fin])
+                fin_precedente = max(fin_precedente, fin)
+        regions += sorted(({"categorie": categorie, "mot": mot, "longueur": len(mot),
+                            "positions": {k: positions(mot, s[k]) if k in categorie else [] for k in CLES}}
+                           for mot in mots),
+                          key=lambda r: (-r["longueur"], r["positions"][categorie[0]]))
+    return regions
+
+
+def couverture(regions, cle):
+    """Nombre de positions de la séquence `cle` couvertes par une région commune aux trois, et par une
+    région commune à deux seulement (une position peut compter dans les deux)."""
+    trois, deux = set(), set()
+    for r in regions:
+        for debut, fin in r["positions"][cle]:
+            (trois if r["categorie"] == "ABC" else deux).update(range(debut, fin + 1))
+    return len(trois), len(deux)
+
+
+def texte_positions(liste):
+    return ", ".join(f"{d}–{f}" for d, f in liste) or "—"
+
+
+def table_regions(regions, identifiants):
+    """(en-têtes, lignes) pour core.rapport.vers_csv ; plusieurs positions sont séparées par « ; »."""
+    noms = {cle: identifiants.get(cle, cle) for cle in CLES}
+    return (["categorie", "sequences", "longueur", "positions_a", "positions_b", "positions_c", "segment"],
+            [["trois" if r["categorie"] == "ABC" else "deux seulement",
+              " + ".join(noms[k] for k in r["categorie"]), r["longueur"],
+              *("; ".join(f"{d}-{f}" for d, f in r["positions"][k]) for k in CLES), r["mot"]]
+             for r in regions])
