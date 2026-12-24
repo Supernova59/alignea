@@ -10,14 +10,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
 from core.genbank import lire_sequences
-from core.limites import CELLULES_DOTPLOT, pire_paire
+from core.limites import CELLULES_DOTPLOT, evaluer, pire_paire
 from core.ncbi import telecharger_fasta
 from core.processus import executer
 from core.rapport import table_comparaison
 from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
                            taille_acceptee, unique)
-from gui.exports import exporter_csv
+from gui.exports import exporter_csv, unite
 from gui.regions import PageRegions
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
@@ -115,7 +115,7 @@ class DialogueTrio(FenetreOutil):
     def definir_c(self, entree):
         """Place (identifiant, séquence), ou None pour vider, dans C."""
         self.seq_c = entree
-        self.label_c.setText(f"C : {entree[0]} — {len(entree[1])}" if entree else RIEN_EN_C)
+        self.label_c.setText(f"C : {entree[0]} — {len(entree[1])} {unite(entree[1])}" if entree else RIEN_EN_C)
 
     def _email(self):
         return self.fenetre.email_ncbi(self)
@@ -175,7 +175,11 @@ class DialogueTrio(FenetreOutil):
         sequences = {f"A ({seqs['A'][0]})": seqs["A"][1],
                      f"B ({seqs['B'][0]})": seqs["B"][1],
                      f"C ({self.seq_c[0]})": self.seq_c[1]}
-        if not taille_acceptee(self, *pire_paire(len(s) for s in sequences.values())):
+        longueurs = pire_paire(len(s) for s in sequences.values())
+        if evaluer(*longueurs)[0] == "refuser":
+            self._regions_seules(longueurs)
+            return
+        if not taille_acceptee(self, *longueurs):
             return
         bareme = {k: v.value() for k, v in self.fenetre.params.items()}
         self.btn_go.setEnabled(False)
@@ -188,6 +192,21 @@ class DialogueTrio(FenetreOutil):
         self.tache.termine.connect(self._fin)
         self.tache.echec.connect(self._echec)
         self.tache.start()
+
+    def _regions_seules(self, longueurs):
+        """Séquences trop longues à aligner : les régions communes, elles, restent rapides à calculer."""
+        self._vider_onglets()
+        self.sequences_comparees = [self.fenetre.seqs["A"], self.fenetre.seqs["B"], self.seq_c]
+        texte = QLabel("Séquences trop longues pour être alignées ({} × {} lettres) : ni alignement ni dotplot.\n"
+                       "Les régions communes sont dans l'onglet suivant.".format(*longueurs))
+        texte.setWordWrap(True)
+        self.onglets.addTab(texte, "Résumé")
+        self._ajouter_regions()
+        self.onglets.setCurrentWidget(self.page_regions)
+
+    def _ajouter_regions(self):
+        self.page_regions = PageRegions(self, *self.sequences_comparees)
+        self.onglets.addTab(self.page_regions, "Régions communes")
 
     def _echec(self, message):
         self.tache.wait()
@@ -204,8 +223,7 @@ class DialogueTrio(FenetreOutil):
         for r in resultats:
             self.onglets.addTab(self._page_paire(r, matrices.get((r["a"], r["b"]))),
                                 f"{r['a'][0]}–{r['b'][0]}")
-        self.page_regions = PageRegions(self, *self.sequences_comparees)
-        self.onglets.addTab(self.page_regions, "Régions communes")
+        self._ajouter_regions()
 
     def _vider_onglets(self):
         if self.page_regions is not None:

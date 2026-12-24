@@ -52,7 +52,7 @@ def figure_png(figure):
     return tampon.getvalue()
 
 
-def _unite(seq):
+def unite(seq):
     return "pb" if type_sequence(seq) == "nucleotide" else "aa"
 
 
@@ -101,7 +101,7 @@ class ExportMixin:
         multiple = self._resultat_multiple()
         if source is None:          # alignement multiple seul
             lignes = [(ident, seq.replace("-", "")) for ident, seq in multiple[0]]
-            return rapport_html([(str(i), ident, seq, _unite(seq))
+            return rapport_html([(str(i), ident, seq, unite(seq))
                                  for i, (ident, seq) in enumerate(lignes, 1)],
                                 date=datetime.datetime.now(), multiple=multiple)
         a, b = source["seq_a"], source["seq_b"]
@@ -128,7 +128,7 @@ class ExportMixin:
         if hydro and hydro["seq"].upper() in (a.upper(), b.upper()):
             figures.append(("Hydropathie (Kyte-Doolittle)", hydro["legende"],
                             figure_png(hydro["figure"])))
-        return rapport_html([("A", source["id_a"], a, _unite(a)), ("B", source["id_b"], b, _unite(b))],
+        return rapport_html([("A", source["id_a"], a, unite(a)), ("B", source["id_b"], b, unite(b))],
                             self.analyse, figures, datetime.datetime.now(), multiple, complements)
 
     def exporter_rapport(self):
