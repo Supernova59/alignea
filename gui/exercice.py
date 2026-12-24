@@ -252,6 +252,7 @@ class PanneauExercice(QWidget):
         if self.partie != CHEMIN:
             return
         self.exercice.marquer((i, j))
+        self.annulable = None           # « Annuler » effacerait le chemin en cours
         self.chemin_corrige = None
         self.page.annoncer("")
         self.actualiser()
@@ -277,6 +278,7 @@ class PanneauExercice(QWidget):
         except ValueError:
             score = None
         self.exercice.repondre(score, self.ligne_a.text(), self.ligne_b.text())
+        self.annulable = None
         self.page.annoncer("")
         self.actualiser()
 

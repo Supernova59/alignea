@@ -219,6 +219,7 @@ def test_chemin_a_la_souris_et_etapes_protegees(page):
     x.onglets["chemin"].click()
     for case in ((2, 2), (1, 2), (0, 1), (0, 0)):
         cliquer(t, *case)
+    assert x.b_annuler_2.isHidden()                      # annuler ici effacerait le chemin
     x.b_verifier_chemin.click()
     assert "ne vient pas du haut" in page.texte.toPlainText() and t.case() == (1, 2)
     cliquer(t, 1, 2)
