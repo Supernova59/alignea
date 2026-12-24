@@ -29,6 +29,13 @@
   programme externe. Sa limite est affichée : une seule différence coupe une région en deux.
   Une position peut être dans une région des trois et dans une région de deux séquences : on l'explique (libellé
   « A et B, segment absent de C », positions concernées, remarque dans le CSV) au lieu de masquer le chevauchement.
+  Calcul par tableau des suffixes (doublement, NumPy) : 0,1 s pour 3 × 20 000 lettres, contre 13 s auparavant, avec des
+  résultats identiques sur 11 000 tirages. Plafonds : 3 millions de lettres au total (530 Mo) et un million de
+  positions. Si les séquences sont trop longues à aligner, la longueur minimale proposée augmente (log du nombre de
+  paires de positions, plus 2) : avec 10 lettres, le hasard donnerait des milliers de régions.
+- **Dotplot** : même orientation que la matrice (A en colonnes, B en lignes, 1 en haut à gauche) et même échelle sur les
+  deux axes, pour qu'une diagonale à 45° signifie toujours « sans gap ». Une séquence bien plus courte que l'autre donne
+  donc un dessin étroit.
 - **Choix de la matrice BLOSUM** : indice le plus proche du % d'identité, la règle du cours ; à égale distance (53,5
   et 71 %), BLOSUM62, la matrice du premier alignement.
 - **Tests** : `test_cours_pdf.py` contient les valeurs lues dans le cours, avec la page ; `test_cours.py` des cas de

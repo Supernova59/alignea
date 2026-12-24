@@ -11,14 +11,19 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Mode semi-global dans la matrice, et choix entre tous les chemins optimaux (200 affichés au plus, nombre
   exact toujours indiqué).
 - Comparaison A/B/C : onglet « Régions communes » (aux trois, ou à deux avec un segment absent de la
-  troisième), positions exactes, chevauchements expliqués, carte, export CSV et figure.
+  troisième), positions exactes, chevauchements expliqués, carte, export CSV et figure. Possible aussi sur des
+  séquences trop longues pour être alignées (3 millions de lettres au plus pour les trois).
 - Rapport HTML : matrice expliquée et régions communes. Les sessions gardent la matrice.
 - README en anglais.
 
 ### Modifié
+- Dotplots (fenêtre principale, A/B/C, exports) : A en colonnes et B en lignes, position 1 en haut à gauche, même
+  échelle sur les deux axes, comme la matrice de programmation dynamique.
 - La matrice se met à jour dès qu'une séquence ou le barème change (plus de bouton « Calculer »).
 - Matrice BLOSUM automatique : celle dont l'indice est le plus proche du % d'identité (70 % donne BLOSUM62, 50 %
   BLOSUM45), au lieu de seuils à 45 et 70 %.
+- Matrice de programmation dynamique : les cases s'agrandissent quand elle est petite.
+- Comparaison A/B/C : l'unité (pb ou aa) de C est affichée.
 - Tests automatiques de l'interface, et construction de l'exe Windows à chaque proposition de modification.
 
 ## [0.1.3] - 2026-12-24
