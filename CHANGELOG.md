@@ -5,6 +5,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Ajouté
 - Programmation dynamique pas à pas : remplissage de la matrice puis retour arrière, avec lecture automatique,
   trois vitesses et navigation au clavier. Chaque étape montre les cases lues, le calcul et une explication.
@@ -99,7 +101,8 @@ Première version publiée, sous le nom Seqora.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 
-[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Supernova59/alignea/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Supernova59/alignea/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Supernova59/alignea/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Supernova59/alignea/compare/v0.1.0...v0.1.1
