@@ -3,6 +3,7 @@ Logique pure, sans Qt. Ni l'e-mail NCBI ni aucun chemin de fichier n'y est enreg
 import json
 import math
 
+from core.exercice import lire_etat
 from core.fichiers import TAILLE_MAX, verifier_taille
 from core.version import VERSION
 
@@ -15,7 +16,8 @@ NOMBRES = ("match", "mismatch", "ouverture", "extension")
 
 def vers_json(sequences, parametres, fenetres):
     """sequences : {"A": (id, séquence) ou None, …} ; parametres : mode, match, mismatch,
-    ouverture, extension, fenetre, seuil, complement_inverse ;
+    ouverture, extension, fenetre, seuil, complement_inverse, longueur_region (régions communes),
+    pedagogie (voir core.exercice.lire_etat) ;
     fenetres : {nom du dialogue: onglet actif ou None}, pour les fenêtres ouvertes."""
     return json.dumps({
         "format": FORMAT,
@@ -77,6 +79,16 @@ def depuis_json(texte):
     if "complement_inverse" in p:
         _exiger(isinstance(p["complement_inverse"], bool), "complement_inverse")
         parametres["complement_inverse"] = p["complement_inverse"]
+    # ajoutés par la v0.2 ; le format reste 1, car les versions précédentes ignorent ces clés
+    if "longueur_region" in p:
+        _exiger(_entier(p["longueur_region"]) and 2 <= p["longueur_region"] <= 200, "longueur_region")
+        parametres["longueur_region"] = p["longueur_region"]
+    if "pedagogie" in p:
+        try:
+            lire_etat(p["pedagogie"])
+        except ValueError as e:
+            raise ValueError(f"session invalide : programmation dynamique, {e}")
+        parametres["pedagogie"] = p["pedagogie"]
     for nom, onglet in fenetres.items():
         _exiger(onglet is None or isinstance(onglet, str), f"fenêtre {nom}")
     return sequences, parametres, fenetres

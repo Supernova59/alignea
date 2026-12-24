@@ -1,0 +1,28 @@
+{
+  "format": "alignea-session",
+  "version": 1,
+  "application": "0.1.2",
+  "sequences": {
+    "A": {
+      "id": "a",
+      "sequence": "ACGT"
+    },
+    "B": {
+      "id": "b",
+      "sequence": "ACCT"
+    }
+  },
+  "parametres": {
+    "mode": "local",
+    "match": 1.0,
+    "mismatch": -1.5,
+    "ouverture": -2.0,
+    "extension": -1.0,
+    "fenetre": 11,
+    "seuil": 6,
+    "complement_inverse": true
+  },
+  "fenetres": {
+    "cours": "Programmation dynamique"
+  }
+}

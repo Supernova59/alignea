@@ -21,7 +21,7 @@ STYLES = {"ABC": ("#0b5d3b", ""), "AB": ("#7fb5e6", "////"), "AC": ("#f0c05a", "
 
 
 def tracer_regions(figure, regions, longueurs, noms, choisie=None):
-    """Une bande par séquence : régions des trois au centre, régions de deux au-dessus. `choisie` : région
+    """Une bande par séquence : régions des trois au centre, chaque paire au-dessus dans sa bande. `choisie` : région
     encadrée. Sans dépendance à PySide6."""
     figure.clear()
     ax = figure.add_subplot(111)
@@ -29,16 +29,18 @@ def tracer_regions(figure, regions, longueurs, noms, choisie=None):
         ax.barh(rang, longueurs[cle], height=0.3, left=0.5, color="#eceef1", edgecolor="#5f6670", linewidth=0.8)
         for r in regions:
             couleur, hachure = STYLES[r["categorie"]]
-            trois = r["categorie"] == "ABC"
-            y, hauteur = (rang, 0.3) if trois else (rang + 0.27, 0.2)
+            y, hauteur = rang, 0.3
+            if r["categorie"] != "ABC":     # une bande par paire : elles peuvent se chevaucher
+                paires = [c for c in CATEGORIES[1:] if cle in c]
+                y, hauteur = rang + 0.24 + 0.17 * (r["categorie"] == paires[1]), 0.14
             for debut, fin in r["positions"][cle]:
                 ax.barh(y, fin - debut + 1, height=hauteur, left=debut - 0.5, color=couleur, hatch=hachure,
                         edgecolor="#2b2b2b" if hachure else couleur, linewidth=0.3)
                 if r is choisie:
-                    ax.barh(y, fin - debut + 1, height=hauteur + 0.12, left=debut - 0.5, fill=False,
+                    ax.barh(y, fin - debut + 1, height=hauteur + 0.05, left=debut - 0.5, fill=False,
                             edgecolor="#000000", linewidth=2.2)
     ax.set_yticks(range(3), [f"{cle}  {noms[cle][:18]}" for cle in reversed(CLES)])
-    ax.set_ylim(-0.4, 2.6)
+    ax.set_ylim(-0.3, 2.6)
     ax.set_xlim(0, max(longueurs.values()) + 1)
     ax.set_xlabel("position")
     for cote in ("top", "right", "left"):
@@ -119,7 +121,7 @@ class PageRegions(QWidget):
             self.a_refaire = True
             return
         self.delai.stop()
-        n = self.longueur.value()
+        n = self.longueur_calculee = self.longueur.value()
         self.explication.setText(EXPLICATION.format(n=n))
         self.resume.setText("Calcul en cours…")
         for b in (self.btn_csv, self.btn_figure):

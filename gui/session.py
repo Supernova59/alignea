@@ -4,7 +4,8 @@ from pathlib import Path
 from PySide6.QtWidgets import QFileDialog
 
 from core import session
-from gui.dialogues import avertir, message, montrer_onglet
+from gui.dialogues import avertir, message, montrer_onglet, obtenir
+from gui.didactique import DialogueCours
 from gui.exports import choisir_sortie, ecrire
 
 FILTRE = "Session Alignea (*.json)"
@@ -20,6 +21,12 @@ class SessionMixin:
                       **{k: v.value() for k, v in self.params.items()},
                       "fenetre": self.spin.value(), "seuil": self.seuil.value(),
                       "complement_inverse": self.chk_rc.isChecked()}
+        if trio is not None and trio.longueur_region:
+            parametres["longueur_region"] = trio.longueur_region
+        cours = getattr(self, "_cours", None)
+        pedagogie = cours.page_pd.etat() if cours is not None else None
+        if pedagogie:
+            parametres["pedagogie"] = pedagogie
         fenetres = {}
         for nom in self.DIALOGUES_SESSION:
             dialogue = getattr(self, f"_{nom}", None)
@@ -69,11 +76,15 @@ class SessionMixin:
         trio = getattr(self, "_trio", None)
         if trio is not None:
             trio.definir_c(None)
+            trio.longueur_region = None
+        if "pedagogie" in p:
+            obtenir(self, "_cours", DialogueCours).page_pd.restaurer(p["pedagogie"])
         for nom in self.DIALOGUES_SESSION:
             if nom in fenetres or (nom == "trio" and sequences["C"]):
                 dialogue = getattr(self, f"ouvrir_{nom}")()
                 if nom == "trio":
                     dialogue.definir_c(sequences["C"])
+                    dialogue.longueur_region = p.get("longueur_region")
                 elif fenetres[nom] and hasattr(dialogue, "onglets"):
                     montrer_onglet(dialogue.onglets, fenetres[nom])
         self.statusBar().showMessage(f"Session ouverte : {chemin}", 5000)

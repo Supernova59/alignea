@@ -99,7 +99,7 @@ class PanneauExercice(QWidget):
         disposition.addWidget(self.actions)
 
     # ------------------------------------------------ choix de l'exercice
-    def ouvrir(self, p, partie=MATRICE):
+    def ouvrir(self, p):
         niveau, numero = self.niveau.currentText(), self.numero.value()
         tire = generer(niveau, numero) == p
         self.exercice = self.copies.setdefault(p, Exercice(p))
@@ -108,8 +108,7 @@ class PanneauExercice(QWidget):
         self.origine.setText("" if tire else "séquences libres : les tiennes, avec le barème ci-dessus")
         self.annulable = None
         self.table.preparer(p)
-        self.partie = None
-        self.aller(partie)
+        self.aller(MATRICE)
 
     def tirer(self):
         self.page.definir_probleme(generer(self.niveau.currentText(), self.numero.value()))
@@ -122,17 +121,15 @@ class PanneauExercice(QWidget):
     def suivant(self):
         self.numero.setValue(self.numero.value() % GRAINE_MAX + 1)
 
-    def recharger(self, exercice, partie):
-        """Copie lue dans une session."""
+    def recharger(self, exercice):
+        """Copie lue dans une session ; la page ouvre ensuite le problème."""
         self.copies[exercice.probleme] = exercice
-        if exercice.niveau:
-            for w in (self.niveau, self.numero):
+        if exercice.niveau and exercice.graine:
+            for w, regler in ((self.niveau, lambda: self.niveau.setCurrentText(exercice.niveau)),
+                              (self.numero, lambda: self.numero.setValue(exercice.graine))):
                 w.blockSignals(True)
-            self.niveau.setCurrentText(exercice.niveau)
-            self.numero.setValue(exercice.graine or 1)
-            for w in (self.niveau, self.numero):
+                regler()
                 w.blockSignals(False)
-        self.ouvrir(exercice.probleme, partie)
 
     # ------------------------------------------------ parties
     def aller(self, partie):

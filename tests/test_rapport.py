@@ -2,14 +2,20 @@ import base64
 import csv
 import datetime
 import io
+import re
+from html import unescape
 from html.parser import HTMLParser
 
 from core.alignement import aligner_complet
 from core.annotation import chercher_orfs, profil_hydropathie
 from core.comparaison import comparer
+from core.exercice import Exercice
 from core.motifs import chercher_motif
+from core.pd import Probleme
 from core.rapport import (rapport_html, table_alignement, table_blast, table_comparaison,
-                          table_hydropathie, table_motifs, table_orfs, vers_csv)
+                          section_exercice, section_pd, section_regions, table_hydropathie, table_motifs,
+                          table_orfs, vers_csv)
+from core.regions import regions_communes
 from core.version import VERSION
 
 
@@ -100,3 +106,41 @@ def test_rapport_alignement_multiple():
     p.feed(html)
     assert p.ouvertes == [] and "<a>" not in html
     assert "<th>Outil</th><td>MUSCLE 5.3</td>" in html and "b    ACGT" in html
+
+
+# ------------------------------------------------ v0.2 : sections pédagogiques et régions
+def _texte(html):
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))
+
+
+def test_section_pd():
+    p = Probleme("AG", "AC")                    # matrice posée à la main dans test_exercice.py
+    html = section_pd(p)
+    cellules = re.findall(r'<td class="(\w*)">(−?\d+)<', html)
+    assert [v for _, v in cellules] == ["0", "−1", "−2", "−1", "1", "0", "−2", "0", "0"]
+    assert [i for i, (classe, _) in enumerate(cellules) if classe == "ch"] == [0, 4, 8]
+    assert "Départ : en global" in _texte(html) and "●" not in html
+    page = rapport_html([("A", "a", "AG", "pb")], complements=[html])
+    assert page.count("Programmation dynamique") == 1 and "http-equiv" not in page
+    assert "aucun alignement local" in _texte(section_pd(Probleme("A", "C", "local")))
+
+
+def test_section_exercice_ne_donne_pas_la_solution():
+    e = Exercice(Probleme("AG", "AC"), "débutant", 3)
+    e.ecrire((0, 1), 9)
+    e.verifier_matrice()
+    e.repondre(4, "<b>", "")
+    html = section_exercice(e)
+    assert re.findall(r'<td class="\w*">(−?\d*)<', html) == ["0", "9"] + [""] * 7
+    assert "✗ erreur" in html and "n° 3" in html and "<b>" not in html
+    assert "0 case sur 8" in _texte(html)
+
+
+def test_section_regions():
+    a = "TTTTTGGGGGCCCCC"                       # cas construit à la main dans test_regions.py
+    regions = regions_communes(a, a, "AAGGGGGAA", 5)
+    texte = _texte(section_regions(regions, {"A": "x<y", "B": "b", "C": "c"}, 5))
+    assert "A + B + C 5 6–10 6–10 3–7 GGGGG" in texte and "A + B seulement 9 1–9 1–9 — TTTTTGGGG" in texte
+    assert "x<y" in texte and "au moins 5 lettres" in texte
+    assert "2 autres régions" in _texte(section_regions(regions, dict(A="a", B="b", C="c"), 5, maximum=1))
+    assert "Aucune région" in section_regions([], dict(A="a", B="b", C="c"), 5)

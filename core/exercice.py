@@ -351,9 +351,7 @@ class Exercice:
 
     # enregistrement (session)
     def vers_dict(self):
-        p = self.probleme
-        return {"a": p.a, "b": p.b, "mode": p.mode, "match": p.match, "mismatch": p.mismatch,
-                "indel": p.indel, "niveau": self.niveau, "graine": self.graine,
+        return {**probleme_vers_dict(self.probleme), "niveau": self.niveau, "graine": self.graine,
                 "valeurs": [[*c, v] for c, v in sorted(self.valeurs.items())],
                 "verifiees": sorted(map(list, self.verifiees)), "donnees": sorted(map(list, self.donnees)),
                 "premieres": [[*c, e] for c, e in sorted(self.premieres.items())],
@@ -406,6 +404,27 @@ class Exercice:
         exiger(all(isinstance(x, list) and all(y in PARTIES for y in x) for x in (reussies, solutions)))
         e.reussies, e.solutions = set(reussies), set(solutions)
         return e
+
+
+VUES = ("comprendre", "exercice")
+
+
+def etat(probleme, vue, partie=MATRICE, exercice=None):
+    """Écran « Programmation dynamique » à enregistrer dans une session."""
+    return {"probleme": probleme_vers_dict(probleme), "vue": vue, "partie": partie,
+            "exercice": exercice.vers_dict() if exercice else None}
+
+
+def lire_etat(d):
+    """(problème, vue, partie, Exercice ou None) ; ValueError si le contenu est invalide."""
+    if not isinstance(d, dict) or d.get("vue") not in VUES or not isinstance(d.get("partie", MATRICE), str):
+        raise ValueError("état illisible")
+    p, exercice = probleme_depuis_dict(d.get("probleme")), d.get("exercice")
+    return p, d["vue"], d.get("partie", MATRICE), Exercice.depuis_dict(exercice) if exercice else None
+
+
+def probleme_vers_dict(p):
+    return {"a": p.a, "b": p.b, "mode": p.mode, "match": p.match, "mismatch": p.mismatch, "indel": p.indel}
 
 
 def probleme_depuis_dict(d):

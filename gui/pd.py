@@ -1,14 +1,20 @@
 """Onglet « Programmation dynamique » : comprendre la matrice (gui/derouler.py) ou la remplir
 soi-même et se faire corriger (gui/exercice.py). La logique est dans core/pd.py, core/pedagogie.py et
 core/exercice.py ; les matrices sont plafonnées, donc rien ici n'est long à calculer."""
+import datetime
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QRadioButton,
                                QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
+from core import exercice as ex
 from core import pedagogie as pg
 from core.export import milieu_alignement
+from core.rapport import rapport_html, section_exercice, section_pd
 from gui.derouler import PanneauComprendre
 from gui.exercice import PanneauExercice
+from gui.exports import choisir_sortie, ecrire
 from gui.matrice import Pile, TableMatrice, bouton, rangee
 from gui.theme import police_mono
 
@@ -81,7 +87,12 @@ class PagePD(QWidget):
         self.separateur.setSizes([600, 340])
 
         disposition = QVBoxLayout(self)
-        disposition.addWidget(rangee(self.comprendre, self.exercer))
+        self.b_rapport = bouton("Rapport HTML…", self.exporter_rapport,
+                                "Matrice et explications, ou ta copie et son bilan")
+        haut = QHBoxLayout()
+        haut.addWidget(rangee(self.comprendre, self.exercer), 1)
+        haut.addWidget(self.b_rapport)
+        disposition.addLayout(haut)
         disposition.addLayout(sequences)
         disposition.addWidget(rangee(*bareme))
         disposition.addWidget(self.separateur, 1)
@@ -165,6 +176,7 @@ class PagePD(QWidget):
             self.table.vider()
             self.montrer_alignement(None)
             self.deroule.setEnabled(False)
+            self.b_rapport.setEnabled(False)
             for w in (*self.exercice.onglets.values(), self.exercice.actions):
                 w.setEnabled(False)             # le tirage d'un exercice reste possible
             trop_long = self.en_exercice and max(len(a), len(b)) > self.maximum
@@ -172,11 +184,49 @@ class PagePD(QWidget):
                                 "séquences, ou clique sur « Au hasard »." if trop_long else ""))
             return
         self.deroule.setEnabled(True)
+        self.b_rapport.setEnabled(True)
         for w in (*self.exercice.onglets.values(), self.exercice.actions):
             w.setEnabled(True)
         self.probleme = pg.Probleme(a, b, self.mode.currentData(),
                                     **{c: s.value() for c, s in self.params.items()})
         panneau.ouvrir(self.probleme)
+
+    # ------------------------------------------------ session et rapport
+    def etat(self):
+        """À enregistrer dans une session ; None si les séquences saisies ne conviennent pas."""
+        if self.probleme is None:
+            return None
+        copie = self.exercice.copies.get(self.probleme)
+        return ex.etat(self.probleme, ex.VUES[self.en_exercice], self.exercice.partie or ex.MATRICE,
+                       copie if copie and copie.commence else None)
+
+    def restaurer(self, etat):
+        p, vue, partie, copie = ex.lire_etat(etat)
+        if copie:
+            self.exercice.recharger(copie)
+        self.definir_probleme(p, actualiser=False)
+        bouton_vue = self.exercer if vue == "exercice" else self.comprendre
+        if bouton_vue.isChecked():
+            self.actualiser()
+        else:
+            bouton_vue.setChecked(True)             # déclenche actualiser()
+        if self.en_exercice and partie in self.exercice.onglets and self.probleme:
+            self.exercice.aller(partie)
+
+    def section_rapport(self):
+        """Matrice expliquée, ou copie de l'étudiant et bilan (jamais la solution à sa place)."""
+        if self.en_exercice:
+            return section_exercice(self.exercice.exercice)
+        return section_pd(self.probleme, self.deroule.chemin)
+
+    def exporter_rapport(self):
+        if self.probleme is None:
+            return
+        p, chemin = self.probleme, choisir_sortie(self, "Exporter le rapport", "HTML (*.html)", ".html")
+        if chemin and ecrire(self, lambda: Path(chemin).write_text(rapport_html(
+                [("A", "colonnes", p.a, "lettres"), ("B", "lignes", p.b, "lettres")],
+                date=datetime.datetime.now(), complements=[self.section_rapport()]), encoding="utf-8")):
+            self.annoncer(f"Rapport exporté : {chemin}")
 
     # ------------------------------------------------ événements de la matrice
     def _case_choisie(self, i, j):

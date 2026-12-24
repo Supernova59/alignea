@@ -70,15 +70,20 @@ def ramener(dialogue):
     return dialogue
 
 
-def unique(fenetre, attribut, classe):
-    """Instance unique de `classe`, conservée dans fenetre.<attribut>, ramenée devant."""
+def obtenir(fenetre, attribut, classe):
+    """Instance unique de `classe`, conservée dans fenetre.<attribut>, créée au besoin sans l'afficher."""
     dialogue = getattr(fenetre, attribut, None)
     if dialogue is None:
         dialogue = classe(fenetre)
         setattr(fenetre, attribut, dialogue)
         if getattr(dialogue, "CLE_GEOMETRIE", None):
             restaurer_geometrie(dialogue, dialogue.CLE_GEOMETRIE)
-    return ramener(dialogue)
+    return dialogue
+
+
+def unique(fenetre, attribut, classe):
+    """Comme obtenir(), et ramenée devant."""
+    return ramener(obtenir(fenetre, attribut, classe))
 
 
 def montrer_onglet(onglets, titre):

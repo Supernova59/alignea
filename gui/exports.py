@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from core.alignement import type_sequence
 from core.export import fasta_aligne
-from core.rapport import rapport_html, table_alignement, vers_csv
+from core.rapport import rapport_html, section_regions, table_alignement, vers_csv
 from gui.dialogues import avertir, message
 
 
@@ -109,7 +109,17 @@ class ExportMixin:
             alignees = {seq.replace("-", "").upper() for _, seq in multiple[0]}
             if not {a.upper(), b.upper()} <= alignees:
                 multiple = None
-        figures = []
+        figures, complements = [], []
+        cours = getattr(self, "_cours", None)
+        p = cours.page_pd.probleme if cours is not None else None
+        if p and (p.a, p.b) == (a.upper(), b.upper()):
+            complements.append(cours.page_pd.section_rapport())
+        trio = getattr(self, "_trio", None)
+        regions = trio.page_regions if trio is not None else None
+        if regions and regions.regions and [s.upper() for s in regions.sequences[:2]] == [a.upper(), b.upper()]:
+            complements.append(section_regions(regions.regions, regions.identifiants, regions.longueur_calculee))
+            figures.append(("Carte des régions communes", "Hachures : régions communes à deux séquences seulement.",
+                            figure_png(regions.figure)))
         dot = self.contexte_dot
         if self.figure.axes and dot and (dot["seq_a"], dot["seq_b"]) == (a, b):
             figures.append(("Dotplot", dot["legende"], figure_png(self.figure)))
@@ -119,7 +129,7 @@ class ExportMixin:
             figures.append(("Hydropathie (Kyte-Doolittle)", hydro["legende"],
                             figure_png(hydro["figure"])))
         return rapport_html([("A", source["id_a"], a, _unite(a)), ("B", source["id_b"], b, _unite(b))],
-                            self.analyse, figures, datetime.datetime.now(), multiple)
+                            self.analyse, figures, datetime.datetime.now(), multiple, complements)
 
     def exporter_rapport(self):
         if not (self.analyse or self.contexte_dot or self._resultat_multiple()):
