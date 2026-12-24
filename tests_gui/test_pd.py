@@ -185,3 +185,22 @@ def test_rien_n_est_coupe_a_la_taille_par_defaut(app, fenetre, page, theme):
             assert page.rect().contains(w.mapTo(page, QPoint(w.width() - 1, w.height() - 1))), w.text()
     assert len(MODES) == 3
     assert page.separateur.handle(1).width() <= 12
+
+
+def test_une_petite_matrice_occupe_la_place(app, page):
+    t = page.table
+    page.definir_probleme(Probleme("A" * 40, "C" * 40))
+    normale = (t.columnWidth(1), t.rowHeight(1))
+    page.definir_probleme(P)
+    app.processEvents()
+    assert t.columnWidth(1) >= 1.8 * normale[0] and t.rowHeight(1) >= 1.8 * normale[1]
+    for p in (P, Probleme("ACGTACG", "ACTACG")):               # agrandie, mais jamais au point de défiler
+        page.definir_probleme(p)
+        app.processEvents()
+        assert t.columnWidth(1) > normale[0]
+        assert not t.horizontalScrollBar().maximum() and not t.verticalScrollBar().maximum()
+    page.window().resize(800, 600)                            # suit la taille de la fenêtre
+    app.processEvents()
+    assert not t.horizontalScrollBar().maximum() and not t.verticalScrollBar().maximum()
+    page.definir_probleme(Probleme("A" * 40, "C" * 40))
+    assert (t.columnWidth(1), t.rowHeight(1)) == normale
