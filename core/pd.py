@@ -153,20 +153,6 @@ class Probleme:
             lb.append("-" * (len(self.a) - j) + self.b[i:])
         return "".join(la), "".join(lb)
 
-    def noter(self, la, lb):
-        """Score d'un alignement écrit en deux lignes de même longueur ; en semi-global, le gap
-        qui commence et celui qui termine l'alignement sont gratuits."""
-        debut, fin = 0, len(la)
-        if self.mode == SEMI:
-            debut = _gap_initial(la, lb)
-            fin -= _gap_initial(la[::-1], lb[::-1])
-        return sum(self.indel if "-" in (x, y) else self.match if x == y else self.mismatch
-                   for x, y in zip(la[debut:fin], lb[debut:fin]))
-
-
-def _gap_initial(la, lb):
-    return max(len(ligne) - len(ligne.lstrip("-")) for ligne in (la, lb))
-
 
 def matrice_pd(seq_a, seq_b, mode=GLOBAL, match=1, mismatch=-1, indel=-1):
     """Retourne un dict : matrice, chemin (liste de (ligne, colonne), du début à la fin de
