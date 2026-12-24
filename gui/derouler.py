@@ -167,7 +167,7 @@ class PanneauComprendre(QWidget):
             self.pause()
 
     def hideEvent(self, evenement):
-        self.minuteur.stop()
+        self.pause()
         super().hideEvent(evenement)
 
     def _boutons(self):

@@ -75,6 +75,17 @@ def main():
     trio.onglets.setCurrentIndex(1)
     capturer(trio, "trio.png")
 
+    # trois courtes séquences proches (exemples/t1 à t3) : la carte reste lisible
+    f.charger_chemin("A", str(EX / "t1.fasta"))
+    f.charger_chemin("B", str(EX / "t2.fasta"))
+    trio.charger_fichier_c(str(EX / "t3.fasta"))
+    trio.comparer()
+    attendre(trio)
+    attendre(trio.page_regions)
+    trio.onglets.setCurrentWidget(trio.page_regions)
+    trio.page_regions.table.selectRow(1)
+    capturer(trio, "regions.png")
+
     f.charger_chemin("A", str(EX / "tm.fasta"))
     outils = f.ouvrir_analyse("hydropathie")
     outils.resize(820, 560)

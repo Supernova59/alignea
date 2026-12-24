@@ -8,13 +8,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButt
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core.processus import executer
-from core.regions import (CATEGORIES, CLES, EXPLICATION, couverture, longueur_par_defaut, regions_communes,
+from core.regions import (CATEGORIES, CLES, EXPLICATION, couverture, fusionner, longueur_par_defaut, regions_communes,
                           table_regions, texte_positions)
 from gui.exports import exporter_csv, exporter_figure
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
-LIGNES_MAX = 500
+LIGNES_MAX, CARTE_MAX = 500, 150        # au-delà : illisible, et lent à dessiner
 NOMS = {"ABC": "A, B et C", "AB": "A et B seulement", "AC": "A et C seulement", "BC": "B et C seulement"}
 # hachures différentes : lisible sans distinguer les couleurs, ou imprimé en noir et blanc
 STYLES = {"ABC": ("#0b5d3b", ""), "AB": ("#7fb5e6", "////"), "AC": ("#f0c05a", "...."), "BC": ("#dd9cc4", "xxxx")}
@@ -33,12 +33,13 @@ def tracer_regions(figure, regions, longueurs, noms, choisie=None):
             if r["categorie"] != "ABC":     # une bande par paire : elles peuvent se chevaucher
                 paires = [c for c in CATEGORIES[1:] if cle in c]
                 y, hauteur = rang + 0.24 + 0.17 * (r["categorie"] == paires[1]), 0.14
-            for debut, fin in r["positions"][cle]:
-                ax.barh(y, fin - debut + 1, height=hauteur, left=debut - 0.5, color=couleur, hatch=hachure,
-                        edgecolor="#2b2b2b" if hachure else couleur, linewidth=0.3)
+            barres = [(d - 0.5, f - d + 1) for d, f in fusionner(r["positions"][cle])]
+            if barres:                      # broken_barh : une seule forme, même pour mille positions
+                ax.broken_barh(barres, (y - hauteur / 2, hauteur), facecolor=couleur, hatch=hachure,
+                               edgecolor="#2b2b2b" if hachure else couleur, linewidth=0.3)
                 if r is choisie:
-                    ax.barh(y, fin - debut + 1, height=hauteur + 0.05, left=debut - 0.5, fill=False,
-                            edgecolor="#000000", linewidth=2.2)
+                    ax.broken_barh(barres, (y - hauteur / 2 - 0.025, hauteur + 0.05), facecolor="none",
+                                   edgecolor="#000000", linewidth=2.2)
     ax.set_yticks(range(3), [f"{cle}  {noms[cle][:18]}" for cle in reversed(CLES)])
     ax.set_ylim(-0.3, 2.6)
     ax.set_xlim(0, max(longueurs.values()) + 1)
@@ -156,6 +157,8 @@ class PageRegions(QWidget):
                 for cle, s in zip(CLES, self.sequences)) + ". Clique sur une ligne pour l'encadrer sur la carte.")
         else:
             phrases.append("Essaie une longueur plus petite, ou regarde les alignements par paire.")
+        if len(regions) > CARTE_MAX:
+            phrases.append(f"La carte ne montre que les {CARTE_MAX} plus longues.")
         if len(regions) > LIGNES_MAX:
             phrases.append(f"Le tableau montre les {LIGNES_MAX} premières ; le CSV les contient toutes.")
         self.resume.setText(" ".join(phrases))
@@ -184,8 +187,7 @@ class PageRegions(QWidget):
     def _dessiner(self):
         lignes = self.table.selectionModel().selectedRows()
         choisie = self.regions[lignes[0].row()] if lignes and self.regions else None
-        # au-delà, la carte serait illisible et lente à dessiner : les plus longues d'abord
-        visibles = sorted(self.regions, key=lambda r: -r["longueur"])[:LIGNES_MAX]
+        visibles = sorted(self.regions, key=lambda r: -r["longueur"])[:CARTE_MAX]
         if choisie is not None and not any(r is choisie for r in visibles):
             visibles.append(choisie)
         tracer_regions(self.figure, visibles, {k: len(s) for k, s in zip(CLES, self.sequences)},

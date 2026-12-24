@@ -5,7 +5,7 @@ import random
 import pytest
 
 from core.rapport import vers_csv
-from core.regions import (CATEGORIES, CLES, couverture, longueur_par_defaut, positions,
+from core.regions import (CATEGORIES, CLES, couverture, fusionner, longueur_par_defaut, positions,
                           regions_communes, table_regions, texte_positions)
 
 
@@ -115,6 +115,14 @@ def test_positions_couverture_export():
     csv = vers_csv(*table_regions(regions, {"A": "x", "B": "y", "C": "z"})).splitlines()
     assert csv[1] == "trois,x + y + z,5,6-10,6-10,3-7,GGGGG"
     assert csv[2] == "deux seulement,x + y,9,1-9,1-9,,TTTTTGGGG"
+
+
+def test_beaucoup_de_positions():
+    assert fusionner([(5, 6), (1, 2), (3, 3), (9, 9)]) == [(1, 3), (5, 6), (9, 9)]
+    # AAA dans A^10 : 8 positions qui se chevauchent, 10 lettres couvertes
+    regions = regions_communes("A" * 10, "AAA", "AAA", 3)
+    assert couverture(regions, "A") == (10, 0) and len(regions[0]["positions"]["A"]) == 8
+    assert texte_positions(regions[0]["positions"]["A"], maximum=2) == "1–3, 2–4 et 6 autres"
 
 
 def test_longueur_par_defaut():

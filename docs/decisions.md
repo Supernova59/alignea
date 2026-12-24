@@ -5,8 +5,9 @@
 - **Séparation `core/` et `gui/`** : la logique (parsing, alignement, dotplot) ne dépend
   pas de l'interface, elle est testable en ligne de commande avec pytest.
 - **MVP** : charger deux FASTA, afficher un dotplot, aligner (global/local).
-- **CI** : les tests de `core/` tournent à chaque push. PySide6 n'est pas installé
-  en CI, donc `core/` ne doit jamais importer `gui/` ni PySide6.
+- **CI** : les tests de `core/` (`tests/`) tournent à chaque push. PySide6 n'est pas installé
+  dans ce job, donc `core/` ne doit jamais importer `gui/` ni PySide6. Un second job lance l'interface
+  sans écran (`tests_gui/`), et un troisième construit l'exe Windows sur chaque PR.
 - **À prévoir** : cache local des requêtes NCBI.
 
 ## v0.2 : mode pédagogique
@@ -22,3 +23,14 @@
   réponse n'apparaît que si l'étudiant la demande, et le bilan en tient compte.
 - **Tirage reproductible** : niveau + numéro d'exercice, avec `random.random()` seulement, la seule méthode
   dont la suite est garantie d'une version de Python à l'autre.
+- **Pas de dépendance ajoutée** : les tests d'interface utilisent `PySide6.QtTest`, pas pytest-qt.
+- **Rien par la couleur seule** : symboles (●, •, ✓, ✗, ↯), cadres pleins ou pointillés, hachures sur la carte.
+- **Régions communes** (`core/regions.py`) : mots identiques d'au moins L lettres, et non un alignement multiple.
+  Le critère s'explique en deux phrases, traite les trois séquences de la même façon et ne dépend d'aucun
+  programme externe. Sa limite est affichée : une seule différence coupe une région en deux.
+- **Sessions** : le format reste 1. Les nouvelles clés sont dans `parametres`, où les anciennes versions ignorent
+  ce qu'elles ne connaissent pas ; les sessions s'ouvrent donc dans les deux sens.
+- **Rapport** : une section n'est jointe au rapport principal que si elle porte sur les mêmes séquences A et B. En
+  exercice, le rapport contient la copie et le bilan, jamais la solution non demandée.
+- **Découpage** : `gui/pd.py` est séparé en `matrice`, `derouler` et `exercice` ; `gui/fenetre.py` et
+  `gui/outils2.py` n'ont pas été touchés, la v0.2 n'en avait pas besoin.

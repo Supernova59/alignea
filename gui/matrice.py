@@ -3,20 +3,21 @@ chaque état a aussi un symbole ou un cadre (voir LEGENDE)."""
 from collections import namedtuple
 
 from PySide6.QtCore import QEvent, QRegularExpression, Qt, Signal
-from PySide6.QtGui import QColor, QPen, QRegularExpressionValidator
+from PySide6.QtGui import QBrush, QColor, QPalette, QPen, QRegularExpressionValidator
 from PySide6.QtWidgets import (QAbstractItemDelegate, QAbstractItemView, QHBoxLayout, QLineEdit,
                                QPushButton, QSizePolicy, QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
                                QTableWidget, QTableWidgetItem, QWidget)
 
 from core import pedagogie as pg
 
-COIN, SYMBOLE, CADRE = Qt.UserRole + 1, Qt.UserRole + 2, Qt.UserRole + 3
+# données propres à la matrice, toutes en texte ("" : rien)
+COIN, SYMBOLE, CADRE, FOND = (Qt.UserRole + k for k in range(1, 5))
 FLECHES = {pg.DIAGONALE: "↖", pg.HAUT: "↑", pg.GAUCHE: "←"}
 # fonds assez sombres pour un texte blanc (contraste ≥ 4,5), en thème clair comme en thème sombre
 VERT, ORANGE, ROUGE, BLEU = "#1f7a3a", "#9a5b00", "#b3352c", "#3b5fa8"
 PLEIN, POINTILLE = "plein", "pointillé"
 
-Marque = namedtuple("Marque", "fond symbole cadre", defaults=(None, "", None))
+Marque = namedtuple("Marque", "fond symbole cadre", defaults=("", "", ""))
 CHEMIN = Marque(VERT, "•")
 COURANTE = Marque(ORANGE, "●")
 SOURCE = Marque(cadre=POINTILLE)
@@ -43,6 +44,13 @@ class DelegueCase(QStyledItemDelegate):
             return True
         return super().eventFilter(editeur, evenement)
 
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        fond = index.data(FOND)
+        if fond:
+            option.backgroundBrush = QBrush(QColor(fond))
+            option.palette.setColor(QPalette.Text, QColor("#ffffff"))
+
     def paint(self, peintre, option, index):
         # la case choisie est encadrée : le fond de sélection cacherait sa couleur
         choisie = option.state & QStyle.State_Selected
@@ -61,8 +69,7 @@ class DelegueCase(QStyledItemDelegate):
         police = peintre.font()
         police.setPointSizeF(max(police.pointSizeF() * 0.8, 6))
         peintre.setFont(police)
-        fond = index.data(Qt.BackgroundRole)
-        peintre.setPen(QColor("#ffffff") if fond else option.palette.placeholderText().color())
+        peintre.setPen(QColor("#ffffff") if index.data(FOND) else option.palette.placeholderText().color())
         zone = option.rect.adjusted(4, 1, -4, -1)
         peintre.drawText(zone, Qt.AlignLeft | Qt.AlignTop, index.data(COIN) or "")
         peintre.drawText(zone, Qt.AlignRight | Qt.AlignTop, index.data(SYMBOLE) or "")
@@ -153,10 +160,8 @@ class TableMatrice(QTableWidget):
             for j in range(self.columnCount()):
                 item, marque = self.item(i, j), marques.get((i, j), Marque())
                 item.setText(str(valeurs.get((i, j), "")))
-                for role, donnee in (
-                        (COIN, coins.get((i, j))), (SYMBOLE, marque.symbole), (CADRE, marque.cadre),
-                        (Qt.BackgroundRole, QColor(marque.fond) if marque.fond else None),
-                        (Qt.ForegroundRole, QColor("#ffffff") if marque.fond else None)):
+                for role, donnee in ((COIN, coins.get((i, j), "")), (SYMBOLE, marque.symbole),
+                                     (CADRE, marque.cadre), (FOND, marque.fond)):
                     item.setData(role, donnee)
         self.setUpdatesEnabled(True)
         self.blockSignals(False)

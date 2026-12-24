@@ -81,7 +81,7 @@ pre{font:14px/1.35 ui-monospace,Consolas,monospace;overflow-x:auto;border:1px so
 pre.seq{white-space:pre-wrap;overflow-wrap:anywhere}
 .i{color:var(--id)}.d{color:var(--diff)}.g{color:var(--gap)}
 img{max-width:100%;background:#fff}figure{margin:1rem 0}figcaption,footer{color:var(--discret);font-size:.9rem}
-table.pd td,table.pd th{text-align:center;min-width:2.6rem}td.ch{outline:3px solid var(--id);outline-offset:-3px;font-weight:bold}
+table.pd{margin-top:1rem}table.pd td,table.pd th{text-align:center;min-width:2.6rem}td.ch{outline:3px solid var(--id);outline-offset:-3px;font-weight:bold}
 td .f{color:var(--discret);font-size:.75rem;display:block;line-height:1}td.faux{outline:3px solid var(--diff);outline-offset:-3px}
 @media print{body{margin:0}pre{white-space:pre-wrap}}
 """
@@ -155,7 +155,7 @@ def section_pd(p, chemin=None):
                  _paragraphes(pg.etapes_remplissage(p)), "</details>",
                  "<details open><summary>Retour arrière, étape par étape</summary>",
                  _paragraphes([{"texte": e["texte"].replace(" On passe à la case marquée ●.",
-                                                            f" On passe à la {pg.nom_case(p, *e['case'])}.")}
+                                                            f" On passe à la case {pg.nom_case(p, *e['case'])}.")}
                                for e in pg.etapes_traceback(p, chemin or None)]), "</details>"]
     return "\n".join(morceaux)
 

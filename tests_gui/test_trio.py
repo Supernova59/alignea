@@ -40,10 +40,10 @@ def test_tableau_des_positions(trio):
 
 def test_ligne_choisie_encadree_et_hachures(app, trio):
     page = trio.page_regions
-    avant = len(page.figure.axes[0].patches)
+    avant = len(page.figure.axes[0].collections)
     page.table.selectRow(0)
     app.processEvents()
-    assert len(page.figure.axes[0].patches) == avant + 3      # une position dans chaque séquence
+    assert len(page.figure.axes[0].collections) == avant + 3      # une position dans chaque séquence
     assert len({hachure for _, hachure in STYLES.values()}) == 4
 
 

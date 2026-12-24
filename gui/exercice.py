@@ -198,7 +198,11 @@ class PanneauExercice(QWidget):
         self.actualiser()
 
     def choisir_case(self, i, j):
-        if self.partie == MATRICE and (i, j) in self.exercice.verifiees:
+        if self.partie != MATRICE:
+            return
+        if (i, j) in self.exercice.donnees:
+            self.page.dire(pg.expliquer_case(self.exercice.probleme, i, j))
+        elif (i, j) in self.exercice.verifiees:
             self.page.dire(pg.diagnostiquer(self.exercice.probleme, i, j, self.exercice.valeurs))
 
     def verifier_matrice(self):

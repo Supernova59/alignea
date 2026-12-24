@@ -6,16 +6,25 @@ versions : [SemVer](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
-- Programmation dynamique : un clic sur une case montre ses calculs, et des flèches indiquent d'où
-  vient chaque valeur.
-- Traceback pas à pas : l'alignement se reconstruit étape par étape, avec l'explication de chaque
-  déplacement et des égalités.
-- Mode exercice : l'étudiant remplit la matrice (12 lettres au plus par séquence), Alignea corrige,
-  propose une cause probable pour chaque erreur et distingue les erreurs reportées d'une case voisine.
-  Indice, correction d'une case, séquences au hasard.
+- Programmation dynamique pas à pas : remplissage de la matrice puis retour arrière, avec lecture automatique,
+  trois vitesses et navigation au clavier. Chaque étape montre les cases lues, le calcul et une explication.
+- Mode semi-global dans la matrice, et choix entre tous les chemins optimaux (200 affichés au plus, nombre
+  exact toujours indiqué).
+- Mode exercice à trois niveaux, avec numéro d'exercice reproductible : matrice, chemin, score et alignement.
+  Les erreurs de calcul sont distinguées des erreurs reportées ; indices progressifs, solution à la demande, bilan.
+- Comparaison A/B/C : onglet « Régions communes » (aux trois, ou à deux seulement), positions exactes, carte,
+  export CSV et figure.
+- Rapport HTML : matrice expliquée ou exercice, et régions communes. Les sessions gardent l'exercice en cours.
+- README en anglais.
 
 ### Modifié
 - La matrice se met à jour dès qu'une séquence ou le barème change (plus de bouton « Calculer »).
+- PySide6 6.12.1.
+- Tests automatiques de l'interface, et construction de l'exe Windows à chaque proposition de modification.
+
+### Corrigé
+- Plantage possible (« deallocating None ») après une longue utilisation, dû à un défaut de PySide6 6.12.0 avec
+  Python 3.10 et 3.11, dont celui de l'exécutable Windows.
 
 ## [0.1.3] - 2026-12-24
 

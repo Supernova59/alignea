@@ -1,4 +1,6 @@
 """Écran « Programmation dynamique » : pas à pas et exercice, à la souris et au clavier."""
+import sys
+
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor
@@ -138,6 +140,21 @@ def test_sequences_impossibles(page):
     assert page.deroule.isEnabled() and lire(page.table) == MATRICE
 
 
+def test_pyside_ne_libere_pas_none(app, page):
+    """Avec PySide6 6.12.0 et Python < 3.12, chaque appel qui renvoie None lui retirait une référence :
+    après quelques milliers d'étapes, « Fatal Python error: deallocating None ». Corrigé en 6.12.1."""
+    page.definir_probleme(Probleme("ACGTACG", "ACTACG"))
+    def tour():
+        for k in range(20):
+            page.deroule.aller(k)
+        app.processEvents()
+    tour()
+    avant = sys.getrefcount(None)
+    for _ in range(5):
+        tour()
+    assert sys.getrefcount(None) > avant - 500     # la fuite en perdait plus de 20 000
+
+
 # ------------------------------------------------ s'exercer
 def exercer(page, p=P):
     page.definir_probleme(p)
@@ -197,6 +214,8 @@ def test_chemin_a_la_souris_et_etapes_protegees(page):
     assert x.partie == "matrice" and "Termine d'abord la matrice" in page.texte.toPlainText()
     x.b_solution.click()
     assert lire(t) == MATRICE
+    cliquer(t, 1, 1)
+    assert "On garde le plus grand" in page.texte.toPlainText()     # case donnée : expliquée
     x.onglets["chemin"].click()
     for case in ((2, 2), (1, 2), (0, 1), (0, 0)):
         cliquer(t, *case)
@@ -273,3 +292,4 @@ def test_rien_n_est_coupe_a_la_taille_par_defaut(app, fenetre, page, theme):
                 assert w.width() >= w.sizeHint().width() and w.height() >= w.sizeHint().height(), w.text()
                 assert page.rect().contains(w.mapTo(page, QPoint(w.width() - 1, w.height() - 1))), w.text()
     assert len(MODES) == 3
+    assert page.separateur.handle(1).width() <= 12

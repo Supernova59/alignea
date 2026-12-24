@@ -85,6 +85,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
 
         # résultats : dotplot en haut, alignement texte en bas, séparés par une poignée
         self.separateur = QSplitter(Qt.Vertical)
+        self.separateur.setObjectName("resultats")        # poignée courte et centrée (gui/theme.py)
         self.separateur.setChildrenCollapsible(False)
         self.separateur.setHandleWidth(8)
         self.figure = Figure(figsize=(5, 5), layout="tight")   # recalculé à chaque redimensionnement

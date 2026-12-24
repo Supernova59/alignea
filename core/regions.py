@@ -87,18 +87,29 @@ def regions_communes(a, b, c, longueur_min):
     return regions
 
 
+def fusionner(intervalles):
+    """Intervalles (début, fin) qui se chevauchent ou se touchent, réunis."""
+    sortie = []
+    for debut, fin in sorted(intervalles):
+        if sortie and debut <= sortie[-1][1] + 1:
+            sortie[-1] = (sortie[-1][0], max(fin, sortie[-1][1]))
+        else:
+            sortie.append((debut, fin))
+    return sortie
+
+
 def couverture(regions, cle):
     """Nombre de positions de la séquence `cle` couvertes par une région commune aux trois, et par une
     région commune à deux seulement (une position peut compter dans les deux)."""
-    trois, deux = set(), set()
-    for r in regions:
-        for debut, fin in r["positions"][cle]:
-            (trois if r["categorie"] == "ABC" else deux).update(range(debut, fin + 1))
-    return len(trois), len(deux)
+    return tuple(sum(f - d + 1 for d, f in fusionner(
+        x for r in regions if (r["categorie"] == "ABC") == trois for x in r["positions"][cle]))
+        for trois in (True, False))
 
 
-def texte_positions(liste):
-    return ", ".join(f"{d}–{f}" for d, f in liste) or "—"
+def texte_positions(liste, maximum=20):
+    """Au plus `maximum` positions, puis le nombre de celles qui manquent."""
+    texte = ", ".join(f"{d}–{f}" for d, f in liste[:maximum]) or "—"
+    return texte + (f" et {len(liste) - maximum} autres" if len(liste) > maximum else "")
 
 
 def table_regions(regions, identifiants):

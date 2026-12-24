@@ -3,6 +3,7 @@ from pathlib import Path
 
 from core import session
 from core.pd import Probleme
+from gui.matrice import SYMBOLE
 
 ANCIENNE = Path(__file__).parent.parent / "tests" / "donnees" / "session_v0.1.2.json"
 A, C = "TTTTTGGGGGCCCCC", "AAGGGGGAA"
@@ -37,7 +38,7 @@ def test_exercice_retrouve_dans_une_nouvelle_fenetre(app, fenetre, page, tmp_pat
         assert p.en_exercice and p.probleme == probleme and p.exercice.partie == "chemin"
         assert p.exercice.exercice.vers_dict() == x.exercice.vers_dict()
         assert (p.exercice.niveau.currentText(), p.exercice.numero.value()) == ("avancé", 5)
-        assert p.table.item(1, 1).data(0x101 + 1) == "●"          # case marquée réaffichée
+        assert p.table.item(1, 1).data(SYMBOLE) == "●"          # case marquée réaffichée
     finally:
         autre.close()
 

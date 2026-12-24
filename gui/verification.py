@@ -151,6 +151,48 @@ def verifier(fenetre, rapport):
             dialogue.close()
     etape("exercice", exercice)
 
+    def regions():
+        from PySide6.QtWidgets import QApplication
+        a, c = "TTTTTGGGGGCCCCC", "AAGGGGGAA"
+        fenetre.definir_sequence("A", ("a", a))
+        fenetre.definir_sequence("B", ("b", a))
+        trio = fenetre.ouvrir_trio()
+        try:
+            trio.definir_c(("c", c))
+            trio.longueur_region = 5
+            trio.comparer()
+            for objet in (lambda: trio, lambda: trio.page_regions):
+                if not objet().tache.wait(60_000):
+                    raise RuntimeError("calcul trop long")
+                QApplication.processEvents()
+            mots = [r["mot"] for r in trio.page_regions.regions]
+            if mots != ["GGGGG", "TTTTTGGGG", "GGGGCCCCC"]:
+                raise RuntimeError(f"régions inattendues : {mots}")
+            trio.page_regions.canvas.draw()
+            return "1 région commune aux trois, 2 communes à deux"
+        finally:
+            trio.close()
+    etape("régions communes A/B/C", regions)
+
+    def session_et_rapport():
+        from core import session
+        from core.pd import Probleme
+        page = fenetre._cours.page_pd
+        page.definir_probleme(Probleme("ACGT", "AGT", "semi-global"))
+        chemin = Path(tempfile.gettempdir()) / "alignea-verification.json"
+        chemin.write_text(session.vers_json(*fenetre._etat_session()), encoding="utf-8")
+        try:
+            page.definir_sequences("A", "A")
+            if not fenetre.charger_session(str(chemin)) or page.probleme.a != "ACGT":
+                raise RuntimeError("problème non retrouvé dans la session")
+        finally:
+            chemin.unlink()
+        html = page.rapport()
+        if "Retour arrière, étape par étape" not in html:
+            raise RuntimeError("rapport incomplet")
+        return f"problème retrouvé, rapport de {len(html)} caractères"
+    etape("session et rapport pédagogiques", session_et_rapport)
+
     def xml_securise():
         import defusedxml
         from defusedxml import ElementTree    # noqa: F401

@@ -219,13 +219,15 @@ class PagePD(QWidget):
             return section_exercice(self.exercice.exercice)
         return section_pd(self.probleme, self.deroule.chemin)
 
+    def rapport(self):
+        """Page HTML autonome de cet onglet seul."""
+        p = self.probleme
+        return rapport_html([("A", "colonnes", p.a, "lettres"), ("B", "lignes", p.b, "lettres")],
+                            date=datetime.datetime.now(), complements=[self.section_rapport()])
+
     def exporter_rapport(self):
-        if self.probleme is None:
-            return
-        p, chemin = self.probleme, choisir_sortie(self, "Exporter le rapport", "HTML (*.html)", ".html")
-        if chemin and ecrire(self, lambda: Path(chemin).write_text(rapport_html(
-                [("A", "colonnes", p.a, "lettres"), ("B", "lignes", p.b, "lettres")],
-                date=datetime.datetime.now(), complements=[self.section_rapport()]), encoding="utf-8")):
+        chemin = choisir_sortie(self, "Exporter le rapport", "HTML (*.html)", ".html")
+        if chemin and ecrire(self, lambda: Path(chemin).write_text(self.rapport(), encoding="utf-8")):
             self.annoncer(f"Rapport exporté : {chemin}")
 
     # ------------------------------------------------ événements de la matrice
