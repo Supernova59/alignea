@@ -9,6 +9,8 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 - Dotplot (fenêtre réglable, option complément inverse)
 - Alignement de deux séquences : global, semi-global, local ; ADN (barème modifiable) et protéines (BLOSUM62)
 - Comparaison de trois séquences (A/B/C) avec résumé et dotplots par paire
+- Mode pédagogique : matrice de programmation dynamique expliquée case par case, traceback pas à pas,
+  et exercice où l'on remplit la matrice soi-même, avec correction et explication des erreurs
 - Significativité par mélange (type PRSS)
 - Motifs Prosite (recherche sur les deux brins)
 - Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
@@ -24,7 +26,9 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 |---|---|
 | ![Comparaison de trois séquences](docs/screenshots/trio.png) | ![Profil de Kyte-Doolittle](docs/screenshots/hydropathie.png) |
 | **Programmation dynamique** | **Thème sombre** |
-| ![Matrice de programmation dynamique](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
+| ![Matrice de programmation dynamique, traceback en cours](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
+| **Exercice corrigé** | |
+| ![Matrice remplie par l'étudiant, erreur expliquée](docs/screenshots/exercice.png) | |
 
 ## Télécharger (Windows)
 Zip prêt à l'emploi : **[dernière version](https://github.com/Supernova59/alignea/releases/latest)**.

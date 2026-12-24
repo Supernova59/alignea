@@ -5,6 +5,18 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+- Programmation dynamique : un clic sur une case montre ses calculs, et des flèches indiquent d'où
+  vient chaque valeur.
+- Traceback pas à pas : l'alignement se reconstruit étape par étape, avec l'explication de chaque
+  déplacement et des égalités.
+- Mode exercice : l'étudiant remplit la matrice (12 lettres au plus par séquence), Alignea corrige,
+  propose une cause probable pour chaque erreur et distingue les erreurs reportées d'une case voisine.
+  Indice, correction d'une case, séquences au hasard.
+
+### Modifié
+- La matrice se met à jour dès qu'une séquence ou le barème change (plus de bouton « Calculer »).
+
 ## [0.1.3] - 2026-12-24
 
 ### Ajouté
