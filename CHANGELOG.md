@@ -23,10 +23,6 @@ versions : [SemVer](https://semver.org/lang/fr/).
   BLOSUM45), au lieu de seuils à 45 et 70 %.
 - Tests automatiques de l'interface, et construction de l'exe Windows à chaque proposition de modification.
 
-### Corrigé
-- Plantage possible (« deallocating None ») après une longue utilisation, dû à un défaut de PySide6 6.12.0 avec
-  Python 3.10 et 3.11, dont celui de l'exécutable Windows.
-
 ## [0.1.3] - 2026-12-24
 
 ### Ajouté
@@ -42,6 +38,10 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - README : lien direct vers la dernière version.
 - docs/windows.md : lien vers clustal.org retiré (le domaine a changé de mains), autres façons d'installer
   Clustal Omega.
+
+### Corrigé
+- Plantage possible (« deallocating None ») après une longue utilisation, dû à un défaut de PySide6 6.12.0 avec
+  Python 3.10 et 3.11, dont celui de l'exécutable Windows. Passage à PySide6 6.12.1.
 
 ## [0.1.2] - 2026-12-08
 
