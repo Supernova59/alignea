@@ -64,6 +64,7 @@ QPushButton {{
 }}
 QPushButton:hover {{ background: {c['survol']}; border-color: {c['accent']}; }}
 QPushButton:pressed {{ background: {c['accent']}; color: {c['accent_texte']}; }}
+QPushButton:checked {{ border: 2px solid {c['accent']}; background: {c['survol']}; }}
 QPushButton:disabled {{ color: {c['desactive']}; border-color: {c['bord']}; background: {c['fond']}; }}
 QLineEdit, QTextEdit, QPlainTextEdit, QListWidget, QTableWidget, QTreeWidget {{
     background: {c['surface']}; color: {c['texte']};
@@ -84,6 +85,7 @@ QLabel#accueil {{
 }}
 QLabel#note {{ color: {c['discret']}; }}
 QSplitter::handle {{ background: {c['bord']}; margin: 2px 60px; border-radius: 2px; }}
+QSplitter::handle:horizontal {{ margin: 60px 2px; }}
 QSplitter::handle:hover {{ background: {c['accent']}; }}
 QToolTip {{ background: {c['surface']}; color: {c['texte']}; border: 1px solid {c['bord']}; }}
 """

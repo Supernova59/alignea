@@ -13,7 +13,7 @@ class DialogueCours(FenetreOutil):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.setWindowTitle("Outils du cours")
-        self.resize(820, 640)
+        self.resize(980, 720)
         self.onglets = onglets = QTabWidget()
         self.page_pd = PagePD(fenetre)
         onglets.addTab(self.page_pd, "Programmation dynamique")

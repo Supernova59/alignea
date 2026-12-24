@@ -1,0 +1,38 @@
+# Construit Alignea.exe et lance son auto-vérification sur un Windows neuf, sans rien publier.
+# Le zip d'essai reste 14 jours dans les artefacts du run. La publication, elle, passe par release.yml.
+name: Exe Windows
+on:
+  pull_request:
+    paths: ["core/**", "gui/**", "main.py", "alignea.spec", "build_windows.ps1", "requirements.txt",
+            "assets/**", "exemples/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Construction et auto-vérification
+        run: ./build_windows.ps1 -Python python
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Alignea-windows-essai
+          path: dist/Alignea
+          retention-days: 14

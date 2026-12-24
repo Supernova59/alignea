@@ -97,28 +97,59 @@ def verifier(fenetre, rapport):
         return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
     etape("dotplot matplotlib (qtagg)", figure)
 
-    def pedagogie():
+    def pas_a_pas():
+        from core.pd import MODES, Probleme
         page = fenetre.ouvrir_analyse("pd").page_pd
-        try:
-            page.definir_sequences("AG", "AC")
+        resume = []
+        for mode in MODES:
+            page.definir_probleme(Probleme("TTACG", "ACGCC", mode))
+            d = page.deroule
             etapes = 0
-            while page.b_suivant.isEnabled():
-                page.b_suivant.click()
+            while d.b_suivant.isEnabled():
+                d.b_suivant.click()
                 etapes += 1
+            la, lb = page.probleme.alignement(d.chemin)
+            if la not in page.alignement.toPlainText() or lb not in page.alignement.toPlainText():
+                raise RuntimeError(f"{mode} : alignement non reconstruit")
+            resume.append(f"{mode} {etapes} étapes")
+        return ", ".join(resume)
+    etape("programmation dynamique pas à pas", pas_a_pas)
+
+    def exercice():
+        from core.pd import Probleme
+        dialogue = fenetre.ouvrir_analyse("pd")
+        page, x, table = dialogue.page_pd, dialogue.page_pd.exercice, dialogue.page_pd.table
+
+        def exiger(condition, quoi):
+            if not condition:
+                raise RuntimeError(f"{quoi} : {page.annonce.text()} / {page.texte.toPlainText()}")
+        try:
+            page.definir_probleme(Probleme("AG", "AC"))
             page.exercer.setChecked(True)
-            page.table.item(0, 1).setText("0")       # erreur volontaire
-            page.b_verifier.click()
-            if "Erreur probable" not in page.texte.toPlainText():
-                raise RuntimeError("erreur non expliquée : " + page.texte.toPlainText())
+            table.item(0, 1).setText("0")            # erreur volontaire
+            x.b_verifier.click()
+            exiger("Erreur probable" in page.texte.toPlainText(), "erreur non expliquée")
             for i, j in page.probleme.cases():
-                page.table.item(i, j).setText(str(page.probleme.matrice[i][j]))
-            page.b_verifier.click()
-            if not page.bilan.text().startswith("Bravo"):
-                raise RuntimeError("matrice juste refusée : " + page.bilan.text())
-            return f"traceback en {etapes} étapes, exercice corrigé"
+                table.item(i, j).setText(str(page.probleme.matrice[i][j]))
+            x.b_verifier.click()
+            exiger(page.annonce.text().startswith("Bravo"), "matrice juste refusée")
+            x.aller("chemin")
+            for case in ((2, 2), (1, 1), (0, 0)):
+                table.case_activee.emit(*case)
+            x.b_verifier_chemin.click()
+            exiger(page.annonce.text() == "Chemin juste.", "chemin juste refusé")
+            x.aller("réponse")
+            for champ, texte in ((x.score, "0"), (x.ligne_a, "AG"), (x.ligne_b, "AC")):
+                champ.setText(texte)
+                champ.textEdited.emit(texte)
+            x.b_verifier_reponse.click()
+            exiger(x.exercice.termine, "réponse juste refusée")
+            x.aller("bilan")
+            return "matrice, chemin, score, alignement et bilan"
         finally:
-            fenetre._cours.close()
-    etape("mode pédagogique", pedagogie)
+            page.comprendre.setChecked(True)
+            dialogue.close()
+    etape("exercice", exercice)
 
     def xml_securise():
         import defusedxml

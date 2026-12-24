@@ -316,9 +316,10 @@ class Exercice:
 
         lignes = [f"Matrice : {s(compte[JUSTE], 'case')} sur {total} juste{'s' * (compte[JUSTE] > 1)} à la "
                   "première vérification."]
-        if compte[FAUX] or compte[REPORT]:
-            lignes.append(f"   {s(compte[FAUX], 'erreur')} de calcul, {s(compte[REPORT], 'report')} "
-                          "(calcul bon, mais à partir d'une case fausse).")
+        if compte[FAUX]:
+            lignes.append(f"   {s(compte[FAUX], 'erreur')} de calcul"
+                          + (f", {s(compte[REPORT], 'report')} (calcul bon, mais à partir d'une case fausse)"
+                             if compte[REPORT] else "") + ".")
         for partie, nom in ((CHEMIN, "Chemin"), (REPONSE, "Score et alignement")):
             n = self.essais[partie]
             lignes.append(f"{nom} : " + (
