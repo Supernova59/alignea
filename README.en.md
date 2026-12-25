@@ -35,6 +35,9 @@ Check the SHA-256 of the zip first ([docs/windows.md](docs/windows.md), in Frenc
 
 Tests: `python -m pytest` (logic, without PySide6) and `python -m pytest tests_gui` (interface, no display needed).
 
+## Examples
+Help menu (Aide > Exemples): ready-to-run cases with the expected result. The `exemples/` folder has files to open.
+
 ## Feedback and licence
 Bugs and ideas: [open an issue](https://github.com/Supernova59/alignea/issues/new/choose). Issues are public, so
 please leave out e-mail addresses and sensitive data. Licence: GPL-3.0-or-later ([LICENSE](LICENSE)).

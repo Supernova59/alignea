@@ -98,7 +98,9 @@ une réponse de plus de 2 000 caractères est tronquée et envoyée en entier en
     python -m pytest tests_gui     # interface, sans écran
 
 ## Exemples
-Le dossier `exemples/` contient des FASTA pour tester : cas de TP, alignement semi-global (`m1`, `m2`),
+Menu Aide > Exemples : des cas prêts à lancer, avec le résultat attendu.
+
+Le dossier `exemples/` contient des fichiers à ouvrir : alignement semi-global (`m1`, `m2`), local (`a2`, `b2`),
 thioredoxines (`trx_hp`, `trx_sa`, `trx2`), ORF (`orf`), région hydrophobe (`tm`), trio (`t1`, `t2`, `t3`).
 
 ## Donner son avis

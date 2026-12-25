@@ -8,7 +8,7 @@ ONGLETS = {
                "Alignement multiple", "Recherche NCBI", "Phylogénie"),
     "cours": ("Programmation dynamique", "E-value / bit-score", "Barème ADN", "Séquençage"),
 }
-DIALOGUES = ("trio", "blast", "outils", "cours", "demo")
+DIALOGUES = ("trio", "blast", "outils", "cours")
 
 # groupes séparés par un séparateur ; (clé, libellé, dialogue, onglet ou None)
 GROUPES = (
@@ -24,8 +24,7 @@ GROUPES = (
     (("sequencage", "Sé&quençage (FASTQ / N50)…", "cours", "Séquençage"),),
     (("pd", "Programmation d&ynamique…", "cours", "Programmation dynamique"),
      ("evalue", "&E-value…", "cours", "E-value / bit-score"),
-     ("bareme", "Barème &ADN…", "cours", "Barème ADN"),
-     ("demo", "Scé&narios…", "demo", None)),
+     ("bareme", "Barème &ADN…", "cours", "Barème ADN")),
 )
 
 

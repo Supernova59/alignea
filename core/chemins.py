@@ -12,7 +12,7 @@ ANCIEN_NOM = "Seqora"        # nom jusqu'à la v0.1.1
 
 
 def dossier_cache(systeme=None, environ=None, maison=None, nom=NOM):
-    """Dossier de cache (FASTA téléchargés, scénarios).
+    """Dossier de cache (FASTA téléchargés).
     Linux : ~/.cache/alignea ; Windows : %LOCALAPPDATA%\\Alignea\\cache ;
     macOS : ~/Library/Caches/Alignea."""
     systeme = systeme or sys.platform

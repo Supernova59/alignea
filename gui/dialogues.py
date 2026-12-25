@@ -27,7 +27,7 @@ def independante(fenetre_outil):
 
 
 class FenetreOutil(QDialog):
-    """Base des fenêtres d'outils (BLAST, A/B/C, Outils, Cours, Scénarios) : indépendante
+    """Base des fenêtres d'outils (BLAST, A/B/C, Outils, Programmation dynamique, Exemples) : indépendante
     de la fenêtre principale (aucun parent Qt ; la référence est gardée par unique()),
     taille et position mémorisées sous CLE_GEOMETRIE."""
     CLE_GEOMETRIE = None

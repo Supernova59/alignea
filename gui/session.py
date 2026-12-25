@@ -24,6 +24,7 @@ def _ecrire(chemin, *etat):
 
 
 class SessionMixin:
+    # noms écrits dans les fichiers de session depuis la v0.1.2 : ne pas les changer
     DIALOGUES_SESSION = ("trio", "blast", "outils", "cours", "demo")
 
     def _etat_session(self):

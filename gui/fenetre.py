@@ -375,6 +375,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.actions[f"theme_{cle}"] = action
 
         aide = barre.addMenu("Aid&e")
+        ajouter(aide, "exemples", "&Exemples…", self.ouvrir_demo)
         ajouter(aide, "signaler", "&Signaler un problème…", self.signaler_probleme)
         ajouter(aide, "apropos", f"À &propos d'{NOM}…", self.ouvrir_apropos)
 

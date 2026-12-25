@@ -99,7 +99,7 @@ y compris dans un sous-dossier direct :
 
 ## 4. Ce qui diffère de Linux
 
-- **Cache** (FASTA téléchargés, scénarios) : `%LOCALAPPDATA%\Alignea\cache` au lieu de
+- **Cache** (FASTA téléchargés) : `%LOCALAPPDATA%\Alignea\cache` au lieu de
   `~/.cache/alignea`.
 - **Réglages** (e-mail NCBI, thème, tailles des fenêtres) : registre Windows,
   `HKEY_CURRENT_USER\Software\Alignea` (QSettings).

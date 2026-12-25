@@ -23,7 +23,7 @@ def test_ordre_et_groupes_du_menu():
         ["Motifs Prosite", "Traduction / ORF", "Hydropathie"],
         ["Significativité", "Alignement multiple", "Phylogénie"],
         ["Séquençage (FASTQ / N50)"],
-        ["Programmation dynamique", "E-value", "Barème ADN", "Scénarios"],
+        ["Programmation dynamique", "E-value", "Barème ADN"],
     ]
 
 

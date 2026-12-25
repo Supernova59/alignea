@@ -22,6 +22,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Déposer un fichier quand A et B sont prises ne pose plus de question : il va dans la liste.
 - Ouvrir une session demande confirmation si la liste n'est pas vide.
 - Fichiers et sessions sont lus en arrière-plan.
+- « Scénarios » (menu Analyses) devient « Exemples » dans le menu Aide, avec des titres qui décrivent le calcul.
 - L'alignement affiché rappelle les noms des deux séquences comparées.
 - La fenêtre tient sur un écran de portable (1366 × 768 à 125 %) : dotplot et alignement s'y placent côte à côte.
 
@@ -120,7 +121,7 @@ Première version publiée, sous le nom Seqora.
 - Motifs Prosite, traduction et ORF (GFF3), hydropathie, E-value, FASTQ et N50, lecture
   FASTA/GenBank/EMBL, alignement multiple (Clustal Omega, MAFFT), phylogénie (UPGMA, NJ, bootstrap).
 - Recherche et téléchargement NCBI avec cache, BLAST annulable.
-- Interface avec menus, thèmes clair et sombre, outils du cours et scénarios.
+- Interface avec menus, thèmes clair et sombre, outils de calcul et scénarios.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 

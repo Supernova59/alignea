@@ -402,3 +402,22 @@ def test_l_alignement_affiche_dit_quelles_sequences_il_compare(fenetre, attendre
     attendre(fenetre)
     fenetre.definir_sequence("A", ("autre", "GGGG"))
     assert "A : mm_x | B : hs<y>" in fenetre.sortie.toPlainText()
+
+
+def test_exemples_dans_le_menu_aide(fenetre):
+    menus = {a.text().replace("&", ""): [e.text().replace("&", "") for e in a.menu().actions()]
+             for a in fenetre.menuBar().actions()}
+    assert "Exemples…" in menus["Aide"] and not any("Exemples" in e or "Scénarios" in e for e in menus["Analyses"])
+    fenetre.actions["exemples"].trigger()
+    assert fenetre._demo.isVisible() and fenetre._demo.windowTitle() == "Exemples"
+
+
+def test_ancienne_session_avec_la_fenetre_des_scenarios(fenetre, tmp_path):
+    """Elle s'appelait « Scénarios » jusqu'à la v0.2 ; dans le fichier, son nom est resté « demo »."""
+    d = json.loads((DONNEES / "session_v0.2.0.json").read_text(encoding="utf-8"))
+    d["fenetres"] = {"demo": None, "cours": "E-value / bit-score"}
+    chemin = tmp_path / "s.json"
+    chemin.write_text(json.dumps(d), encoding="utf-8")
+    assert fenetre.charger_session(str(chemin))
+    assert fenetre._demo.isVisible() and fenetre._cours.onglets.tabText(fenetre._cours.onglets.currentIndex()) == \
+        "E-value / bit-score"

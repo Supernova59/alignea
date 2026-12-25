@@ -62,3 +62,6 @@
 - **Écran bas** : sous 300 points de haut, dotplot et alignement passent côte à côte ; empilés, le dotplot était illisible.
 - **Test modifié** : `test_depot.py` attendait une question (A et B prises) et un refus (trois fichiers). La v0.3 demande
   l'inverse ; les deux attentes ont changé avec le comportement.
+- **Vocabulaire** : aucun terme scolaire dans ce que voit l'utilisateur (`tests/test_vocabulaire.py` le vérifie). Les tests
+  gardent les valeurs du cours. Les fichiers de session gardent la clé `cours`, nom interne d'une fenêtre depuis la
+  v0.1.2 : la changer empêcherait de rouvrir cette fenêtre d'une version à l'autre.
