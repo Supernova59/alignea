@@ -55,6 +55,8 @@ def page_orf(dialogue):
     layout.addWidget(sortie)
     bas = QHBoxLayout()
     choix_proteine = QComboBox()
+    # par défaut, Qt garde la largeur du premier affichage, quand la liste est encore vide
+    choix_proteine.setSizeAdjustPolicy(QComboBox.AdjustToContents)
     choix_proteine.setAccessibleName("Protéine à ajouter à la liste")
     btn_liste = QPushButton("Ajouter la protéine à la liste")
     ajoutee = QLabel()
