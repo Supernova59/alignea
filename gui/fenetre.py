@@ -34,6 +34,7 @@ from gui.depot import repartir
 from gui.dialogues import message, montrer_onglet, taille_acceptee
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
+from gui.perimes import AvertissementPerime
 from gui.theme import CHOIX, appliquer_theme, police_mono
 from gui.liste import FILTRE, VERS_LISTE, ListeMixin, court
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
@@ -128,7 +129,13 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.separateur.addWidget(self.sortie)
         self.separateur.setStretchFactor(0, 3)
         self.separateur.setStretchFactor(1, 2)
-        self.zone.addWidget(self.separateur)
+        self.perime = AvertissementPerime()
+        resultats = QWidget()
+        pile = QVBoxLayout(resultats)
+        pile.setContentsMargins(0, 0, 0, 0)
+        pile.addWidget(self.perime)
+        pile.addWidget(self.separateur, 1)
+        self.zone.addWidget(resultats)
         layout.addWidget(self.zone, 1)
 
         # barre d'état : messages temporaires à gauche, état permanent à droite
@@ -486,6 +493,22 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.actions["export_rapport"].setEnabled(
             bool(self.analyse or self.contexte_dot or self._resultat_multiple()))
         self._maj_barre_etat()
+        self._maj_perime()
+
+    def _cles(self):
+        return tuple(e.cle if e else None for e in (self.liste.roles["A"], self.liste.roles["B"]))
+
+    def _maj_perime(self):
+        """Dotplot ou alignement calculé avant que A ou B change : le dire, sans l'effacer."""
+        anciens = {}            # séquences comparées → résultats qui portent sur elles
+        for nom, contexte in (("le dotplot", self.contexte_dot), ("l'alignement", self.analyse)):
+            if contexte and contexte["cles"] != self._cles():
+                anciens.setdefault(contexte["cles"], []).append(nom)
+        phrases = ["{} {} sur A : {} et B : {}".format(
+            " et ".join(noms), "portent" if len(noms) > 1 else "porte", *(court(nom, 30) for nom, _ in cles))
+            for cles, noms in anciens.items()]
+        self.perime.montrer(f"Résultats anciens : {' ; '.join(phrases)}. A ou B a changé depuis : relance le calcul."
+                            if phrases else "")
 
     def _maj_barre_etat(self):
         roles = self.liste.roles
@@ -550,7 +573,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             QMessageBox.warning(self, "Trop grand",
                                 "Séquences trop longues pour un dotplot complet.")
             return
-        contexte = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b, "seq_b": b.upper()}
+        contexte = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b, "seq_b": b.upper(),
+                    "cles": self._cles()}
         if self.chk_rc.isChecked():
             if type_sequence(b) != "nucleotide":
                 QMessageBox.information(self, "Dotplot",
@@ -594,7 +618,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.info_bareme = (f"ADN : match {p['match']}, mismatch {p['mismatch']}, "
                                 f"gap {p['ouverture']}/{p['extension']}")
         self._contexte_calcul = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b,
-                                 "seq_b": b.upper(), "mode": mode, "bareme": self.info_bareme}
+                                 "seq_b": b.upper(), "mode": mode, "bareme": self.info_bareme,
+                                 "cles": self._cles()}
         self.lancer(f"Alignement {mode} de {id_a} vs {id_b}", executer,
                     self._afficher_alignement, len(a) * len(b), aligner_complet,
                     a.upper(), b.upper(), *args)
@@ -607,7 +632,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         milieu = "".join("|" if x == y else " " for x, y in zip(la, lb))
         ident = milieu.count("|")
         texte = [f"Mode : {self.mode_calcule} | score : {score} | identité : {ident}/{len(la)}",
-                 "A : {} | B : {}".format(*(court(nom, 30) for nom in self.ids_align)),
+                 "A : {} | B : {}".format(*self.ids_align),        # en entier : ce texte s'exporte
                  self.info_bareme]
         if self.mode_calcule == "local" and la:
             texte.append(f"Région alignée : A {da + 1}–{fa} | B {db + 1}–{fb}")

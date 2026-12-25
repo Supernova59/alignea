@@ -13,6 +13,7 @@ from core.phylo import (annoter, bootstrap, feuilles, matrice_distances, neighbo
                         upgma, vers_newick)
 from gui.dialogues import avertir, message
 from gui.liste import court, pluriel
+from gui.perimes import AvertissementPerime
 from gui.reglages import reglages as parametres
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
@@ -96,6 +97,7 @@ class PagePhylo(QWidget):
         self.multi = []
         self.nom_fichier = None
         self.newick = None
+        self.comparees = []             # séquences de l'arbre affiché
         layout = QVBoxLayout(self)
 
         ligne = QHBoxLayout()
@@ -141,6 +143,8 @@ class PagePhylo(QWidget):
         self.etat = QLabel()
         self.etat.setWordWrap(True)
         layout.addWidget(self.etat)
+        self.perime = AvertissementPerime()
+        layout.addWidget(self.perime)
         self.figure = Figure(figsize=(5, 3))
         self.canvas = FigureCanvasQTAgg(self.figure)
         layout.addWidget(self.canvas, 3)
@@ -217,13 +221,24 @@ class PagePhylo(QWidget):
             texte += " | attention : ADN et protéines mélangés"
         self.etat.setText(texte)
         self.btn_export.setEnabled(self.newick is not None)
+        self._maj_perime(entrees)
+
+    def _maj_perime(self, entrees):
+        """Les séquences ont changé depuis l'arbre affiché : le dire, sans l'effacer. L'ordre ne compte pas."""
+        texte = ""
+        if self.newick and self.comparees != sorted(e.cle for e in entrees):
+            noms = [court(nom, 24) for nom, _ in self.comparees]
+            texte = (f"Résultat ancien : cet arbre porte sur {', '.join(noms[:6])}{'…' if len(noms) > 6 else ''}. "
+                     "Les séquences ont changé depuis : relance avec « Construire l'arbre ».")
+        self.perime.montrer(texte)
 
     # ---------- calcul ----------
     def construire(self):
         if self.tache is not None and self.tache.isRunning():
             return
         self._maj_etat()
-        entrees = noms_uniques([e.paire for e in self._entrees()])
+        choisies = self._entrees()
+        entrees = noms_uniques([e.paire for e in choisies])
         if len(entrees) < 3:
             message(self, "Phylogénie",
                                     "Il faut au moins 3 séquences différentes (A, B et C, un multi-FASTA, ou la "
@@ -244,6 +259,7 @@ class PagePhylo(QWidget):
                 return
         repetitions = self.bootstrap.value() if alignees else 0
         self.contexte = (self.methode.currentText(), self.jc.isChecked(), alignees, repetitions)
+        self.cles_calcul = sorted(e.cle for e in choisies)
         self.btn_arbre.setEnabled(False)
         self.sortie.setPlainText("Calcul en cours…")
         self.tache = Travailleur(_calculer, entrees, *self.contexte)
@@ -262,6 +278,7 @@ class PagePhylo(QWidget):
         noms, matrice, arbre = resultat
         methode, jc, alignees, repetitions = self.contexte
         self.newick = vers_newick(arbre)
+        self.comparees = self.cles_calcul
         self.figure.clear()
         ax = self.figure.add_subplot(111)
         negatives = dessiner_arbre(arbre, ax)

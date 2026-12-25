@@ -23,6 +23,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Ouvrir une session demande confirmation si la liste n'est pas vide.
 - Fichiers et sessions sont lus en arrière-plan.
 - « Scénarios » (menu Analyses) devient « Exemples » dans le menu Aide, avec des titres qui décrivent le calcul.
+- Quand A, B ou C change, les résultats affichés (fenêtre principale, comparaison A/B/C, phylogénie) restent, avec un
+  avertissement qui nomme les séquences comparées et demande de relancer.
 - L'alignement affiché rappelle les noms des deux séquences comparées.
 - La fenêtre tient sur un écran de portable (1366 × 768 à 125 %) : dotplot et alignement s'y placent côte à côte.
 

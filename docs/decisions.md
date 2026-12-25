@@ -51,7 +51,9 @@
   sont des rôles donnés à des lignes de la liste, et non des copies : il n'y a donc qu'un seul C.
 - **Jamais de choix silencieux** : un fichier ne va directement dans A, B ou C que s'il contient une seule séquence. Si une
   séquence sur deux est inutilisable (vide), on ne choisit pas non plus celle qui reste.
-- **Même nom, séquence différente** : la seconde devient `nom_2`. Le nom d'origine reste en info-bulle. Même nom et même
+- **Même nom, séquence différente** : la seconde devient `nom_2`. Un nom présent dans le même
+  import (autre fichier, séquence ignorée ou ancienne session comprises) n'est jamais attribué à une autre : avec x, x et
+  x_2, le second x devient x_3, où que soit x_2. Le nom d'origine reste en info-bulle. Même nom et même
   séquence : une seule ligne.
 - **Séquences vides ou avec des caractères inattendus** : ignorées, avec leur nom et la raison.
 - **BLAST et recherche NCBI** : la cible par défaut est la liste, pour ne pas remplacer A ou B par inattention.
@@ -62,6 +64,10 @@
 - **Écran bas** : sous 300 points de haut, dotplot et alignement passent côte à côte ; empilés, le dotplot était illisible.
 - **Test modifié** : `test_depot.py` attendait une question (A et B prises) et un refus (trois fichiers). La v0.3 demande
   l'inverse ; les deux attentes ont changé avec le comportement.
+- **Résultats anciens** : signalés, jamais effacés. On compare le nom et le contenu des séquences ; remettre les mêmes
+  fait disparaître l'avertissement. Pour l'arbre, l'ordre des séquences ne compte pas ; échanger A et B le compte pour
+  l'alignement et la comparaison. Changer le barème ou le mode ne
+  déclenche rien : l'avertissement ne porte que sur les séquences.
 - **Vocabulaire** : aucun terme scolaire dans ce que voit l'utilisateur (`tests/test_vocabulaire.py` le vérifie). Les tests
   gardent les valeurs du cours. Les fichiers de session gardent la clé `cours`, nom interne d'une fenêtre depuis la
   v0.1.2 : la changer empêcherait de rouvrir cette fenêtre d'une version à l'autre.

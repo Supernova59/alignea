@@ -12,10 +12,12 @@ CHOIX = {"systeme": "Système", "clair": "Clair", "sombre": "Sombre"}
 COULEURS = {
     "clair": {"fond": "#f4f5f7", "surface": "#ffffff", "texte": "#1d1f23", "discret": "#5f6670",
               "bord": "#c9ced6", "accent": "#2f6fdb", "accent_texte": "#ffffff",
-              "survol": "#e6ebf3", "desactive": "#a3a9b2"},
+              "survol": "#e6ebf3", "desactive": "#a3a9b2",
+              "alerte": "#fff3d1", "alerte_bord": "#c98a00"},
     "sombre": {"fond": "#1f2125", "surface": "#2a2d32", "texte": "#e6e8eb", "discret": "#a2a8b1",
                "bord": "#41454d", "accent": "#5b8ff0", "accent_texte": "#0f1115",
-               "survol": "#343840", "desactive": "#6b7079"},
+               "survol": "#343840", "desactive": "#6b7079",
+               "alerte": "#40351a", "alerte_bord": "#c79a3a"},
 }
 
 
@@ -84,6 +86,10 @@ QLabel#accueil {{
     border: 2px dashed {c['bord']}; border-radius: 10px; padding: 24px;
 }}
 QLabel#note {{ color: {c['discret']}; }}
+QLabel#perime {{
+    background: {c['alerte']}; color: {c['texte']};
+    border: 1px solid {c['alerte_bord']}; border-radius: 4px; padding: 3px 8px;
+}}
 QSplitter::handle {{ background: {c['bord']}; border-radius: 2px; margin: 2px; }}
 QSplitter::handle:hover {{ background: {c['accent']}; }}
 QToolTip {{ background: {c['surface']}; color: {c['texte']}; border: 1px solid {c['bord']}; }}

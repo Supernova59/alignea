@@ -18,6 +18,7 @@ from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener
                            taille_acceptee, unique)
 from gui.exports import exporter_csv
 from gui.liste import FILTRE, court
+from gui.perimes import AvertissementPerime
 from gui.regions import PageRegions
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
@@ -91,6 +92,10 @@ class DialogueTrio(FenetreOutil):
         layout.addLayout(ligne_ncbi)
         layout.addWidget(self.chk_auto)
 
+        self.comparees = None           # séquences des résultats affichés, None sans résultat
+        self.perime = AvertissementPerime()
+        layout.addWidget(self.perime)
+        fenetre.roles_changes.connect(self._maj_perime)
         self.onglets = QTabWidget()
         layout.addWidget(self.onglets, 1)
 
@@ -116,6 +121,22 @@ class DialogueTrio(FenetreOutil):
         entree = self.fenetre.liste.roles["C"]
         self.label_c.setText(f"C : {court(entree.nom)} — {entree.longueur}" if entree else RIEN_EN_C)
         self.label_c.setToolTip(entree.description if entree else "")
+
+    def _cles(self):
+        return [e.cle if e else None for e in self.fenetre.liste.roles.values()]
+
+    def _resultats_affiches(self):
+        self.comparees = self.cles_calcul
+        self._maj_perime()
+
+    def _maj_perime(self):
+        """A, B ou C a changé depuis la comparaison affichée : le dire, sans l'effacer."""
+        texte = ""
+        if self.comparees and self.comparees != self._cles():
+            noms = ", ".join(f"{r} : {court(nom, 24)}" for r, (nom, _) in zip("ABC", self.comparees))
+            texte = (f"Résultats anciens : ils portent sur {noms}. A, B ou C a changé depuis : "
+                     "relance avec « Comparer ».")
+        self.perime.montrer(texte)
 
     def _email(self):
         return self.fenetre.email_ncbi(self)
@@ -186,6 +207,7 @@ class DialogueTrio(FenetreOutil):
         self.btn_go.setEnabled(False)
         self._vider_onglets()
         self.sequences_comparees = [seqs["A"], seqs["B"], self.seq_c]
+        self.cles_calcul = self._cles()
         self.onglets.addTab(QLabel("Calcul en cours…"), "Résumé")
         self.tache = Travailleur(_calculer, sequences, self.mode.currentText(),
                                  bareme, self.fenetre.spin.value(), self.chk_auto.isChecked(),
@@ -198,12 +220,14 @@ class DialogueTrio(FenetreOutil):
         """Séquences trop longues à aligner : les régions communes, elles, restent rapides à calculer."""
         self._vider_onglets()
         self.sequences_comparees = [self.fenetre.seqs["A"], self.fenetre.seqs["B"], self.seq_c]
+        self.cles_calcul = self._cles()
         texte = QLabel("Séquences trop longues pour être alignées ({} × {} lettres) : ni alignement ni dotplot.\n"
                        "Les régions communes sont dans l'onglet suivant.".format(*longueurs))
         texte.setWordWrap(True)
         self.onglets.addTab(texte, "Résumé")
         self._ajouter_regions()
         self.onglets.setCurrentWidget(self.page_regions)
+        self._resultats_affiches()
 
     def _ajouter_regions(self):
         self.page_regions = PageRegions(self, *self.sequences_comparees)
@@ -225,12 +249,15 @@ class DialogueTrio(FenetreOutil):
             self.onglets.addTab(self._page_paire(r, matrices.get((r["a"], r["b"]))),
                                 f"{r['a'][0]}–{r['b'][0]}")
         self._ajouter_regions()
+        self._resultats_affiches()
 
     def _vider_onglets(self):
         if self.page_regions is not None:
             self.page_regions.attendre()        # aucun QThread détruit en cours
             self.page_regions = None
         self.onglets.clear()
+        self.comparees = None
+        self._maj_perime()
 
     def _page_resume(self, resultats):
         page = QWidget()

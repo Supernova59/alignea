@@ -46,7 +46,8 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 | Replier ou déplier la liste | ◂ / ▸ | F9 |
 
 Un fichier d'une seule séquence chargé dans A ou B y va directement. S'il en contient plusieurs, elles vont toutes dans
-la liste et tu choisis. Deux séquences différentes de même nom sont gardées : la seconde s'appelle `nom_2`.
+la liste et tu choisis. Deux séquences différentes de même nom sont gardées : la seconde s'appelle `nom_2`,
+ou prend le premier numéro libre. Si A, B ou C change, les résultats affichés restent, avec un avertissement.
 
 ## Télécharger (Windows)
 Zip prêt à l'emploi : **[dernière version](https://github.com/Supernova59/alignea/releases/latest)**.
