@@ -60,6 +60,11 @@ Bilan = namedtuple("Bilan", "entrees nouvelles renommees")
 Lecture = namedtuple("Lecture", "chemin entrees refusees erreur")
 
 
+def nature_melangee(entrees):
+    """Y a-t-il à la fois de l'ADN et des protéines ?"""
+    return len({e.type for e in entrees}) > 1
+
+
 def preparer(paires, origine=""):
     """[(nom, séquence)] → (entrées, [(nom, raison)] des séquences inutilisables)."""
     entrees, refusees = [], []

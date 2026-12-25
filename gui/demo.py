@@ -1,11 +1,9 @@
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget,
                                QPlainTextEdit, QPushButton, QVBoxLayout)
 
+from core.liste import Entree
 from gui.dialogues import FenetreOutil, avertir, message, unique
-from core.ncbi import CACHE
 from gui.scenarios import SCENARIOS
-
-DOSSIER_DEMO = CACHE / "demo"
 
 
 class DialogueDemo(FenetreOutil):
@@ -19,7 +17,7 @@ class DialogueDemo(FenetreOutil):
         self.setWindowTitle("Scénarios de test")
         self.resize(520, 420)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Choisis un scénario : il charge A et B, règle les "
+        layout.addWidget(QLabel("Choisis un scénario : il remplit la liste, règle les "
                                 "paramètres et lance le calcul dans la fenêtre principale."))
         self.liste = QListWidget()
         for sc in SCENARIOS:
@@ -53,12 +51,15 @@ class DialogueDemo(FenetreOutil):
             message(self, "Scénarios", "Un calcul est déjà en cours.")
             return
         sc = SCENARIOS[ligne]
-        DOSSIER_DEMO.mkdir(parents=True, exist_ok=True)
-        for cle in ("A", "B"):
-            ident, seq = sc[cle]
-            chemin = DOSSIER_DEMO / f"{ident}.fasta"
-            chemin.write_text(f">{ident}\n{seq}\n")
-            f.charger_chemin(cle, str(chemin))
+        if "liste" in sc:
+            f.definir_role("A", None)
+            f.definir_role("B", None)
+            bilan = f.ajouter_sequences([Entree(*paire, "scénario") for paire in sc["liste"]])
+            f.replier_liste(False)
+            f.panneau.choisir(bilan.entrees[0])
+        else:
+            for cle in ("A", "B"):
+                f.definir_sequence(cle, sc[cle], "scénario")
         manques = []
         for nom, valeur in sc["params"].items():
             try:
@@ -75,7 +76,7 @@ class DialogueDemo(FenetreOutil):
                                 "Paramètre(s) non réglé(s) : " + ", ".join(manques))
         if sc["action"] == "dotplot":
             f.tracer()
-        else:
+        elif sc["action"] == "aligner":
             f.lancer_alignement()
 
 

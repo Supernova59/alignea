@@ -1,6 +1,5 @@
 """Onglet « Phylogénie » du dialogue Annotation et recherche : arbre UPGMA / NJ
-à partir de A, B, C ou d'un multi-FASTA. Calculs dans core.phylo ; dessin matplotlib ici."""
-import os
+à partir de A, B, C, d'un multi-FASTA ou des séquences choisies dans la liste. Calculs dans core.phylo ; dessin matplotlib ici."""
 from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -9,15 +8,18 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, Q
                                QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout,
                                QWidget)
 
-from core.genbank import lire_sequences
+from core.liste import nature_melangee
 from core.phylo import (annoter, bootstrap, feuilles, matrice_distances, neighbor_joining,
                         upgma, vers_newick)
 from gui.dialogues import avertir, message
+from gui.liste import court, pluriel
+from gui.reglages import reglages as parametres
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
 MAX_SEQUENCES = 60
 MAX_CASES_TOTAL = 25_000_000   # somme des len(a)·len(b) si les paires doivent être alignées
+ABC, MULTI, SELECTION = range(3)      # ordre de la liste « Source »
 METHODES = {"UPGMA": upgma, "Neighbor-joining (NJ)": neighbor_joining}
 
 
@@ -91,7 +93,6 @@ class PagePhylo(QWidget):
         super().__init__()
         self.dialogue = dialogue
         self.tache = None
-        self.seq_c = None
         self.multi = []
         self.nom_fichier = None
         self.newick = None
@@ -99,7 +100,7 @@ class PagePhylo(QWidget):
 
         ligne = QHBoxLayout()
         self.source = QComboBox()
-        self.source.addItems(["Séquences A, B, C", "Multi-FASTA"])
+        self.source.addItems(["Séquences A, B, C", "Multi-FASTA", "Sélection de la liste"])
         self.source.currentIndexChanged.connect(self._effacer)
         self.btn_c = QPushButton("Charger C…")
         self.btn_c.clicked.connect(self.charger_c)
@@ -149,48 +150,45 @@ class PagePhylo(QWidget):
         self.sortie.setMinimumHeight(self.sortie.fontMetrics().lineSpacing() * 4 + 16)
         layout.addWidget(self.sortie, 1)
         self._maj_etat()
+        dialogue.fenetre.roles_changes.connect(self._maj_etat)
+        dialogue.fenetre.panneau.selection_changee.connect(self._maj_etat)
 
     # ---------- sources ----------
-    def _c(self):
-        """C chargé ici, sinon celui du dialogue Comparer A/B/C s'il existe."""
-        if self.seq_c:
-            return self.seq_c
-        trio = getattr(self.dialogue.fenetre, "_trio", None)
-        return getattr(trio, "seq_c", None)
-
     def _entrees(self):
-        if self.source.currentIndex() == 1:
+        """Entree de la source choisie."""
+        fenetre, source = self.dialogue.fenetre, self.source.currentIndex()
+        if source == MULTI:
             return list(self.multi)
-        entrees = [self.dialogue.fenetre.seqs.get(cle) for cle in ("A", "B")] + [self._c()]
-        return [e for e in entrees if e]
+        if source == SELECTION:
+            return fenetre.panneau.selection()
+        return list(dict.fromkeys(e for e in fenetre.liste.roles.values() if e))
 
-    def _lire(self, titre):
-        chemin, _ = QFileDialog.getOpenFileName(
-            self, titre, "", "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.aln *.gb *.gbk)")
-        if not chemin:
-            return None, None
-        try:
-            entrees = lire_sequences(chemin)
-            if not entrees:
-                raise ValueError("aucune séquence trouvée")
-        except Exception as e:
-            avertir(self, "Erreur", f"Lecture impossible : {e}")
-            return None, None
-        return chemin, entrees
+    def _demander(self, titre):
+        return QFileDialog.getOpenFileName(
+            self, titre, parametres().value("dossier", ""),
+            "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.aln *.gb *.gbk)")[0]
 
     def charger_c(self):
-        chemin, entrees = self._lire("Ouvrir la séquence C")
-        if entrees:
-            self.seq_c = entrees[0]
-            self._effacer()
+        chemin = self._demander("Ouvrir la séquence C")
+        if chemin:
+            self.dialogue.fenetre.importer([chemin], {0: "C"}, parent=self)
 
     def charger_multi(self):
-        chemin, entrees = self._lire("Ouvrir un multi-FASTA")
+        chemin = self._demander("Ouvrir un multi-FASTA")
+        if chemin:
+            self.charger_fichier(chemin)
+
+    def charger_fichier(self, chemin):
+        """Les séquences du fichier rejoignent aussi la liste."""
+        self.dialogue.fenetre.importer([chemin], parent=self, apres=self._charge)
+
+    def _charge(self, lectures):
+        entrees = lectures[0].entrees
         if entrees:
             self.multi = entrees
-            self.nom_fichier = os.path.basename(chemin)
-            self.source.setCurrentIndex(1)
-            self.alignees.setChecked(semble_aligne(entrees))
+            self.nom_fichier = Path(lectures[0].chemin).name
+            self.source.setCurrentIndex(MULTI)
+            self.alignees.setChecked(semble_aligne([e.paire for e in entrees]))
             self._effacer()
 
     def _effacer(self):
@@ -201,19 +199,22 @@ class PagePhylo(QWidget):
         self.sortie.clear()
         self._maj_etat()
 
-    def _maj_etat(self):
-        multi = self.source.currentIndex() == 1
-        self.btn_c.setVisible(not multi)
-        self.btn_multi.setVisible(multi)
-        if multi:
-            texte = (f"{self.nom_fichier} : {len(self.multi)} séquence(s)" if self.nom_fichier
+    def _maj_etat(self, *_):
+        source, entrees = self.source.currentIndex(), self._entrees()
+        self.btn_c.setVisible(source == ABC)
+        self.btn_multi.setVisible(source == MULTI)
+        if source == MULTI:
+            texte = (f"{self.nom_fichier} : {pluriel(len(entrees), 'séquence')}" if self.nom_fichier
                      else "Aucun multi-FASTA chargé.")
+        elif source == SELECTION:
+            texte = (f"{pluriel(len(entrees), 'séquence')} : " + ", ".join(court(e.nom, 24) for e in entrees[:6])
+                     + ("…" if len(entrees) > 6 else "") if entrees else
+                     "Choisis au moins 3 séquences dans la liste de la fenêtre principale (Ctrl+clic ou Maj+clic).")
         else:
-            parties = []
-            for cle, e in (("A", self.dialogue.fenetre.seqs.get("A")),
-                           ("B", self.dialogue.fenetre.seqs.get("B")), ("C", self._c())):
-                parties.append(f"{cle} : {e[0]} ({len(e[1])})" if e else f"{cle} : —")
-            texte = " | ".join(parties) + "   (A et B viennent de la fenêtre principale)"
+            texte = " | ".join(f"{cle} : {court(e.nom, 24)} ({e.longueur})" if e else f"{cle} : —"
+                               for cle, e in self.dialogue.fenetre.liste.roles.items())
+        if nature_melangee(entrees):
+            texte += " | attention : ADN et protéines mélangés"
         self.etat.setText(texte)
         self.btn_export.setEnabled(self.newick is not None)
 
@@ -222,10 +223,11 @@ class PagePhylo(QWidget):
         if self.tache is not None and self.tache.isRunning():
             return
         self._maj_etat()
-        entrees = noms_uniques(self._entrees())
+        entrees = noms_uniques([e.paire for e in self._entrees()])
         if len(entrees) < 3:
             message(self, "Phylogénie",
-                                    "Il faut au moins 3 séquences (A, B et C, ou un multi-FASTA).")
+                                    "Il faut au moins 3 séquences différentes (A, B et C, un multi-FASTA, ou la "
+                                    "sélection de la liste).")
             return
         if len(entrees) > MAX_SEQUENCES:
             avertir(self, "Phylogénie", f"Au plus {MAX_SEQUENCES} séquences.")

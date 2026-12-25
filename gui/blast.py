@@ -9,10 +9,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QVBoxLayout)
 
 from core.blast import DELAI_RESEAU, PROGRAMMES, lancer_blast
+from core.liste import ROLES
 from core.ncbi import telecharger_fasta
 from core.rapport import table_blast
 from gui.dialogues import FenetreOutil, message, unique
 from gui.exports import exporter_csv
+from gui.liste import VERS_LISTE
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
@@ -69,7 +71,7 @@ class DialogueBlast(FenetreOutil):
         self.hits = []
         self.debut = 0.0
         self.programme_calcule = "blastp"
-        self.cle_hit = "B"
+        self.hit = None             # (accession, A, B, C ou « la liste ») en cours de téléchargement
         self.setWindowTitle("BLAST (serveur NCBI)")
         self.resize(760, 600)
         layout = QVBoxLayout(self)
@@ -121,10 +123,10 @@ class DialogueBlast(FenetreOutil):
         layout.addWidget(self.detail, 2)
         bas = QHBoxLayout()
         self.cible_hit = QComboBox()
-        self.cible_hit.addItems(["B", "A"])
+        self.cible_hit.addItems([VERS_LISTE, *ROLES])
         self.btn_hit = QPushButton("Charger le hit sélectionné")
         self.btn_hit.clicked.connect(self.charger_hit)
-        bas.addWidget(QLabel("Charger le hit en :"))
+        bas.addWidget(QLabel("Charger le hit dans :"))
         bas.addWidget(self.cible_hit)
         bas.addWidget(self.btn_hit)
         bas.addStretch(1)
@@ -278,15 +280,17 @@ class DialogueBlast(FenetreOutil):
         if not email:
             return
         accession = self.hits[lignes[0].row()]["accession"]
-        self.cle_hit = self.cible_hit.currentText()
+        self.hit = accession, self.cible_hit.currentText()
         self.etat.setText(f"Téléchargement de {accession}…")
         self._demarrer(_telecharger, (accession, email, _base_ncbi(self.programme_calcule)),
                        self._hit_charge, self._echec)
 
     def _hit_charge(self, chemin):
         self._liberer()
-        self.fenetre.charger_chemin(self.cle_hit, str(chemin))
-        self.etat.setText(f"Chargé en {self.cle_hit} : {chemin}")
+        accession, cible = self.hit
+        role = cible if cible in ROLES else None
+        self.fenetre.charger_chemin(role, str(chemin), f"BLAST ({self.programme_calcule}), NCBI {accession}")
+        self.etat.setText(f"{accession} : dans la liste" + (f", utilisée comme {role}" if role else ""))
 
     def attendre(self):
         self._arreter()

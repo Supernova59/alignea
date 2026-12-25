@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -11,11 +10,13 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, Q
 from core.alignement import type_sequence
 from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophobes, traduire
 from core.export import orfs_vers_gff3
-from core.fasta import lire_fasta
+from core.liste import ROLES, nature_melangee
 from core.rapport import table_hydropathie, table_orfs
 from core.msa import aligner_et_decrire, texte_alignement, trouver_programme, vers_fasta
 from gui.dialogues import avertir, message
 from gui.exports import exporter_csv, exporter_figure
+from gui.liste import VERS_LISTE, court, pluriel
+from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
 
@@ -52,7 +53,34 @@ def page_orf(dialogue):
     layout.addLayout(ligne)
     sortie = _zone_texte()
     layout.addWidget(sortie)
+    bas = QHBoxLayout()
+    choix_proteine = QComboBox()
+    choix_proteine.setAccessibleName("Protéine à ajouter à la liste")
+    btn_liste = QPushButton("Ajouter la protéine à la liste")
+    ajoutee = QLabel()
+    ajoutee.setObjectName("note")
+    for w in (choix_proteine, btn_liste):
+        w.setEnabled(False)
+        bas.addWidget(w)
+    bas.addWidget(ajoutee, 1)
+    layout.addLayout(bas)
     dernier = {}  # résultat de la dernière recherche d'ORF (pour l'export)
+
+    def proposer(choix):
+        """choix : [(texte, nom, protéine, origine)] que l'on peut ajouter à la liste."""
+        choix_proteine.clear()
+        for texte, *donnees in choix:
+            choix_proteine.addItem(texte, donnees)
+        ajoutee.clear()
+        for w in (choix_proteine, btn_liste):
+            w.setEnabled(bool(choix))
+
+    def ajouter():
+        nom, prot, origine = choix_proteine.currentData()
+        bilan = dialogue.fenetre.ajouter_calculee(nom, prot, origine)
+        entree = bilan.entrees[0]
+        ajoutee.setText(f"{court(entree.nom)} : " + ("ajoutée à la liste" if bilan.nouvelles else "déjà dans la liste"))
+        ajoutee.setToolTip(entree.description)
 
     def chercher():
         entree = dialogue._sequence(cible.currentText())
@@ -72,6 +100,10 @@ def page_orf(dialogue):
             lignes.append(f"{o['brin']} cadre {o['cadre']:>2}  {o['debut']}–{o['fin']}  "
                           f"{o['longueur_aa']} aa  {prot}")
         sortie.setPlainText("\n".join(lignes))
+        proposer([(f"ORF {o['debut']}–{o['fin']}, cadre {o['cadre']} ({o['longueur_aa']} aa)",
+                   f"{ident}_ORF_{o['debut']}-{o['fin']}_cadre{o['cadre']}", o["proteine"],
+                   f"traduction de {ident}, ORF {o['debut']}–{o['fin']}, brin {o['brin']}, cadre {o['cadre']}")
+                  for o in orfs])
 
     def traduire_cadre():
         entree = dialogue._sequence(cible.currentText())
@@ -85,6 +117,9 @@ def page_orf(dialogue):
         blocs = [prot[i:i + 60] for i in range(0, len(prot), 60)]
         sortie.setPlainText(f"{ident}, cadre {cadre.currentText()} ({len(prot)} aa)\n\n"
                             + "\n".join(blocs))
+        n = cadre.currentText()
+        proposer([(f"cadre {n} ({len(prot)} aa)", f"{ident}_cadre{n}", prot,
+                   f"traduction de {ident}, cadre {n} en entier (* : stop)")] if prot else [])
 
     def exporter_gff3():
         if not dernier.get("orfs"):
@@ -107,6 +142,7 @@ def page_orf(dialogue):
 
     btn_orf.clicked.connect(chercher)
     btn_tr.clicked.connect(traduire_cadre)
+    btn_liste.clicked.connect(ajouter)
     btn_gff.clicked.connect(exporter_gff3)
     btn_csv.clicked.connect(lambda: exporter_csv(
         dialogue, table_orfs(dernier["ident"], dernier["orfs"]), dialogue.fenetre.statusBar()))
@@ -191,7 +227,8 @@ class PageMSA(QWidget):
     def __init__(self, dialogue):
         super().__init__()
         self.dialogue = dialogue
-        self.entrees = []
+        self.programme = None
+        self.entrees = []           # Entree du fichier ouvert ici
         self.resultat = None        # (alignement, outil)
         self.tache = None
         layout = QVBoxLayout(self)
@@ -200,12 +237,19 @@ class PageMSA(QWidget):
         btn_charger.clicked.connect(self.charger)
         self.avec_ab = QCheckBox("Ajouter A et B")
         self.avec_ab.toggled.connect(self._maj_etat)
+        self.avec_selection = QCheckBox("Sélection de la liste")
+        self.avec_selection.setToolTip("Les séquences choisies dans la liste de la fenêtre principale "
+                                       "(Ctrl+clic ou Maj+clic pour en choisir plusieurs)")
+        self.avec_selection.setChecked(True)
+        self.avec_selection.toggled.connect(self._maj_etat)
+        dialogue.fenetre.panneau.selection_changee.connect(self._maj_etat)
+        dialogue.fenetre.roles_changes.connect(self._maj_etat)
         self.nom_fichier = None
         self.btn_aligner = QPushButton("Aligner")
         self.btn_aligner.clicked.connect(self.aligner)
         self.btn_export = QPushButton("Exporter FASTA…")
         self.btn_export.clicked.connect(self.exporter)
-        for w in (btn_charger, self.avec_ab, self.btn_aligner, self.btn_export):
+        for w in (btn_charger, self.avec_selection, self.avec_ab, self.btn_aligner, self.btn_export):
             ligne.addWidget(w)
         ligne.addStretch(1)
         layout.addLayout(ligne)
@@ -216,43 +260,55 @@ class PageMSA(QWidget):
         layout.addWidget(self.sortie)
 
     def charger(self):
-        chemin, _ = QFileDialog.getOpenFileName(self, "Multi-FASTA", "", "Tous (*)")
-        if not chemin:
+        chemin, _ = QFileDialog.getOpenFileName(self, "Multi-FASTA", parametres().value("dossier", ""), "Tous (*)")
+        if chemin:
+            self.charger_fichier(chemin)
+
+    def charger_fichier(self, chemin):
+        """Les séquences du fichier rejoignent aussi la liste."""
+        self.dialogue.fenetre.importer([chemin], parent=self, apres=self._charge)
+
+    def _charge(self, lectures):
+        if not lectures[0].entrees:
             return
-        try:
-            self.entrees = lire_fasta(chemin)
-        except Exception as e:
-            avertir(self, "Erreur", f"Lecture impossible : {e}")
-            return
-        self.nom_fichier = os.path.basename(chemin)
+        self.entrees = lectures[0].entrees
+        self.nom_fichier = Path(lectures[0].chemin).name
+        self.avec_selection.setChecked(False)       # sinon la sélection s'ajouterait au fichier
         self._maj_etat()
 
-    def _maj_etat(self):
+    def _maj_etat(self, *_):
         sources = []
         if self.nom_fichier:
-            sources.append(f"{self.nom_fichier} ({len(self.entrees)} séquence(s))")
+            sources.append(f"{self.nom_fichier} ({pluriel(len(self.entrees), 'séquence')})")
+        if self.avec_selection.isChecked():
+            n = len(self.dialogue.fenetre.panneau.selection())
+            sources.append(f"sélection de la liste ({pluriel(n, 'séquence')})")
         if self.avec_ab.isChecked():
             sources.append("séquences A et B")
-        programme = trouver_programme() or "introuvable — sudo apt install clustalo"
-        self.etat.setText(f"Source : {' + '.join(sources) or '(rien)'} | "
-                          f"programme : {programme}")
+        if self.programme is None:
+            self.programme = trouver_programme()
+        melange = " | attention : ADN et protéines mélangés" if nature_melangee(self._toutes()) else ""
+        self.etat.setText(f"Source : {' + '.join(sources) or '(rien)'}{melange} | "
+                          f"programme : {self.programme or 'introuvable — sudo apt install clustalo'}")
 
     def _toutes(self):
-        seqs = list(self.entrees)
+        """Entree à aligner, sans répéter celles qui viennent à la fois du fichier et de la liste."""
+        fenetre = self.dialogue.fenetre
+        entrees = {(e.nom_lu, e.empreinte): e for e in self.entrees}
+        fichier = list(self.entrees)
+        ajouts = list(fenetre.panneau.selection()) if self.avec_selection.isChecked() else []
         if self.avec_ab.isChecked():
-            for cle in ("A", "B"):
-                e = self.dialogue.fenetre.seqs.get(cle)
-                if e:
-                    seqs.append(e)
-        return seqs
+            ajouts += [e for e in (fenetre.liste.roles[c] for c in "AB") if e]
+        return fichier + [e for e in dict.fromkeys(ajouts) if (e.nom_lu, e.empreinte) not in entrees]
 
     def aligner(self):
         if self.tache is not None and self.tache.isRunning():
             return
-        seqs = self._toutes()
+        seqs = [e.paire for e in self._toutes()]
         if len(seqs) < 2:
             message(self, "Alignement multiple",
-                                    "Charge un multi-FASTA (ou coche « Ajouter A et B »).")
+                                    "Choisis au moins deux séquences dans la liste de la fenêtre principale "
+                                    "(Ctrl+clic), ou charge un multi-FASTA.")
             return
         self.btn_aligner.setEnabled(False)
         self.sortie.setPlainText("Calcul en cours…")
@@ -306,10 +362,11 @@ from core.ncbi import rechercher, telecharger_fasta  # noqa: E402
 
 
 class PageNCBI(QWidget):
-    """Recherche par mot-clé. dialogue doit avoir .fenetre (e-mail) ; charger(cle, chemin)
-    reçoit le FASTA téléchargé (par défaut : fenetre.charger_chemin, cibles A ou B)."""
+    """Recherche par mot-clé. dialogue doit avoir .fenetre (e-mail) ; charger(role, chemin, origine)
+    reçoit le FASTA téléchargé (role : A, B, C, ou None pour la liste seulement ; par défaut :
+    fenetre.charger_chemin)."""
 
-    def __init__(self, dialogue, cibles=("A", "B"), charger=None):
+    def __init__(self, dialogue, cibles=(VERS_LISTE, *ROLES), charger=None):
         super().__init__()
         self.dialogue = dialogue
         self.rappel = charger or dialogue.fenetre.charger_chemin
@@ -339,7 +396,7 @@ class PageNCBI(QWidget):
         self.btn_charger = QPushButton("Charger la sélection")
         self.btn_charger.clicked.connect(self.charger)
         self.etat = QLabel("L'e-mail est lu dans le champ de la fenêtre principale.")
-        for w in (QLabel("Charger en :"), self.cible, self.btn_charger):
+        for w in (QLabel("Charger dans :"), self.cible, self.btn_charger):
             bas.addWidget(w)
         bas.addWidget(self.etat, 1)
         layout.addLayout(bas)
@@ -397,11 +454,13 @@ class PageNCBI(QWidget):
             return
         accession = item.data(256)
         self.etat.setText(f"Téléchargement de {accession}…")
+        self.accession = accession
         self._lancer(telecharger_fasta, (accession, email), self._charge)
 
     def _charge(self, chemin):
-        self.rappel(self.cible.currentText(), str(chemin))
-        self.etat.setText(f"Chargé : {chemin}")
+        cible = self.cible.currentText()
+        self.rappel(cible if cible in ROLES else None, str(chemin), f"NCBI {self.accession}")
+        self.etat.setText(f"{self.accession} : dans la liste" + (f", utilisée comme {cible}" if cible in ROLES else ""))
 
     def attendre(self):
         if self.tache is not None and self.tache.isRunning():
