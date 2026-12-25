@@ -474,11 +474,12 @@ class ListeMixin:
     def replier_liste(self, replier):
         if replier and not self.panneau.isHidden():
             self._largeur_liste = self.partage.sizes()[0] or self._largeur_liste
+        deplier = not replier and self.panneau.isHidden()
         self.panneau.setVisible(not replier)
         self.b_deplier.setVisible(replier)
-        if not replier and self.partage.sizes()[0] < LARGEUR_MIN:
-            total = sum(self.partage.sizes()) or self.width()
-            self.partage.setSizes([self._largeur_liste, total - self._largeur_liste])
+        if deplier:         # Qt ne rend pas toujours l'ancienne largeur (fenêtre ouverte liste repliée)
+            total = self.partage.width()
+            self.partage.setSizes([self._largeur_liste, max(total - self._largeur_liste, 1)])
         action = getattr(self, "actions", {}).get("liste")
         if action is not None:
             action.setChecked(not replier)
@@ -495,9 +496,10 @@ class ListeMixin:
             repliee = reglages.value("liste/repliee", False, type=bool)
         except Exception:
             largeur, repliee = LARGEUR, False
-        self._largeur_liste = min(max(largeur, LARGEUR_MIN), 800)
-        self.partage.setSizes([self._largeur_liste, max(self.width() - self._largeur_liste, 1)])
+        largeur = min(max(largeur, LARGEUR_MIN), 800)
+        self.partage.setSizes([largeur, max(self.width() - largeur, 1)])
         self.replier_liste(repliee)
+        self._largeur_liste = largeur       # après : replier_liste a mesuré une fenêtre pas encore affichée
 
     def _memoriser_liste(self):
         repliee = self.panneau.isHidden()
