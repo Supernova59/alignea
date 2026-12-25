@@ -7,7 +7,9 @@
 Application de bureau (Python + PySide6) pour faire de la bio-informatique plus facilement.
 
 ## Fonctions
-- Chargement de FASTA (glisser-déposer), téléchargement NCBI (cache local) et recherche NCBI par mot-clé
+- Liste des séquences toujours visible : fichiers FASTA, GenBank ou EMBL (autant qu'on veut, glisser-déposer),
+  téléchargements NCBI et résultats BLAST. On y choisit A, B et C, à la souris ou au clavier
+- Téléchargement NCBI (cache local) et recherche NCBI par mot-clé
 - Dotplot (fenêtre réglable, option complément inverse)
 - Alignement de deux séquences : global, semi-global, local ; ADN (barème modifiable) et protéines (BLOSUM62)
 - Comparaison de trois séquences (A/B/C) avec résumé et dotplots par paire
@@ -16,10 +18,11 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
   se reconstruit étape par étape, et tous les chemins optimaux sont consultables
 - Significativité par mélange (type PRSS)
 - Motifs Prosite (recherche sur les deux brins)
-- Traduction, recherche d'ORF, hydropathie de Kyte-Doolittle
-- Alignement multiple (MUSCLE inclus sous Windows ; Clustal Omega ou MAFFT si installés)
+- Traduction, recherche d'ORF (la protéine s'ajoute à la liste en un clic), hydropathie de Kyte-Doolittle
+- Alignement multiple (MUSCLE inclus sous Windows ; Clustal Omega ou MAFFT si installés) et phylogénie (UPGMA, NJ),
+  à partir des séquences sélectionnées dans la liste ou d'un multi-FASTA
 - Exports : figures PNG/SVG, tableaux CSV, alignement texte et FASTA aligné, rapport HTML autonome
-- Sessions enregistrables (séquences, paramètres, fenêtres ouvertes)
+- Sessions enregistrables (liste des séquences, paramètres, fenêtres ouvertes)
 - Rich Presence Discord (facultative)
 
 ## Captures d'écran
@@ -32,6 +35,18 @@ Application de bureau (Python + PySide6) pour faire de la bio-informatique plus 
 | ![Matrice de programmation dynamique, traceback en cours](docs/screenshots/programmation-dynamique.png) | ![Thème sombre](docs/screenshots/sombre.png) |
 | **Régions communes A/B/C** | |
 | ![Carte et positions des régions communes](docs/screenshots/regions.png) | |
+
+## La liste des séquences
+| Action | Souris | Clavier |
+|---|---|---|
+| Ajouter des fichiers | « Ajouter… », ou les déposer dans la fenêtre | Ctrl+L |
+| Utiliser la ligne comme A, B ou C | boutons A, B, C | touches A, B, C |
+| Chercher un nom | champ de recherche | Ctrl+F |
+| Retirer | « Retirer » (confirmation si la séquence est utilisée) | Suppr |
+| Replier ou déplier la liste | ◂ / ▸ | F9 |
+
+Un fichier d'une seule séquence chargé dans A ou B y va directement. S'il en contient plusieurs, elles vont toutes dans
+la liste et tu choisis. Deux séquences différentes de même nom sont gardées : la seconde s'appelle `nom_2`.
 
 ## Télécharger (Windows)
 Zip prêt à l'emploi : **[dernière version](https://github.com/Supernova59/alignea/releases/latest)**.
@@ -54,12 +69,15 @@ Application autonome `Alignea.exe` construite avec PyInstaller : voir [docs/wind
 ## Ligne de commande (sans interface graphique)
 `alignea_cli.py` réutilise `core/` ; les fichiers peuvent être en FASTA, GenBank ou EMBL.
 
-    python alignea_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62]
+    python alignea_cli.py align A.fasta B.fasta --mode global|local|semi [--matrice BLOSUM62] [--nom-a NOM] [--nom-b NOM]
     python alignea_cli.py orf seq.fasta --min 30 [--un-brin] [--gff3 sortie.gff3]
     python alignea_cli.py motif seq.fasta "C-x(2,4)-C" [--deux-brins]
     python alignea_cli.py evalue --score S --m M --n N [--bits | --lambda 0.267 --k 0.041]
     python alignea_cli.py fastq-clean lecture.fastq --q 20 [--min 30] [--adaptateur SEQ] [--out propre.fastq]
     python alignea_cli.py n50 contigs.fasta
+
+Si un fichier contient plusieurs séquences, `align` prend la première et le signale sur la sortie d'erreur ;
+`--nom-a` et `--nom-b` permettent de choisir. `orf`, `motif` et `n50` traitent toutes les séquences.
 
 `python alignea_cli.py <commande> -h` détaille les options. Code de sortie 1 en cas d'erreur.
 

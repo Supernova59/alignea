@@ -5,6 +5,28 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+- Liste des séquences à gauche de la fenêtre principale : fichiers ouverts ou déposés (autant qu'on veut), NCBI et
+  BLAST. Nom, longueur, type et rôle (A, B, C) ; origine en info-bulle ; recherche par nom ; repliable.
+- A, B et C se choisissent dans la liste, à la souris ou au clavier (touches A, B, C ; Suppr pour retirer).
+- Traduction et ORF : la protéine s'ajoute à la liste, avec un nom qui dit d'où elle vient.
+- Alignement multiple et phylogénie à partir des séquences sélectionnées dans la liste.
+- Ligne de commande : `align --nom-a` et `--nom-b` choisissent une séquence par son nom.
+- Les sessions enregistrent la liste. Celles des versions précédentes s'ouvrent toujours.
+
+### Modifié
+- Un fichier de plusieurs séquences ne donne plus seulement la première : elles vont toutes dans la liste, et
+  l'utilisateur choisit. En ligne de commande, `align` prend encore la première mais avertit (sortie d'erreur).
+- Une seule séquence C pour toute l'application (comparaison et phylogénie).
+- Les résultats BLAST et de la recherche NCBI vont par défaut dans la liste, et non plus dans B ou A.
+- Déposer un fichier quand A et B sont prises ne pose plus de question : il va dans la liste.
+- Ouvrir une session demande confirmation si la liste n'est pas vide.
+- Fichiers et sessions sont lus en arrière-plan.
+- La fenêtre tient sur un écran de portable (1366 × 768 à 125 %) : dotplot et alignement s'y placent côte à côte.
+
+### Corrigé
+- Une ligne de pixels parasites pouvait apparaître au bord du dotplot.
+
 ## [0.2.0] - 2026-12-24
 
 ### Ajouté

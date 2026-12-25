@@ -7,14 +7,21 @@ A desktop application (Python + PySide6) that makes everyday bioinformatics easi
 ![Main window: dot plot and alignment of two thioredoxins](docs/screenshots/principale.png)
 
 ## Features
-- FASTA, GenBank and EMBL files, NCBI search and download, BLAST
+- A sequence list that is always visible: FASTA, GenBank and EMBL files (as many as you like, drag and drop), NCBI
+  downloads and BLAST hits. Pick A, B and C from it with the mouse or the A, B and C keys
+- NCBI search and download, BLAST
 - Dot plots; pairwise alignment (global, semi-global, local; DNA scores or BLOSUM62)
 - Dynamic programming matrix (global, semi-global, local), step by step, with every computation shown and all
   optimal paths
 - Three-sequence comparison, with the exact regions shared by all three or by only two
-- Significance by shuffling, Prosite patterns, translation and ORFs, Kyte-Doolittle hydropathy
-- Multiple alignment (MUSCLE is included on Windows), phylogeny (UPGMA, NJ, bootstrap), FASTQ and N50
+- Significance by shuffling, Prosite patterns, translation and ORFs (add the protein to the
+  list in one click), Kyte-Doolittle hydropathy
+- Multiple alignment (MUSCLE is included on Windows), phylogeny (UPGMA, NJ, bootstrap) from
+  the sequences selected in the list or a multi-FASTA file; FASTQ and N50
 - PNG/SVG, CSV, FASTA and standalone HTML report exports; sessions
+
+If a file holds several sequences, they all go to the list and you choose; the program never picks one for you. On the
+command line, `align` uses the first one and says so on standard error; `--nom-a` and `--nom-b` select by name.
 
 ## Download (Windows)
 Get the zip from the **[latest release](https://github.com/Supernova59/alignea/releases/latest)**, unzip it and run

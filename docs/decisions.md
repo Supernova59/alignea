@@ -45,3 +45,20 @@
 - **Rapport** : une section n'est jointe au rapport principal que si elle porte sur les mêmes séquences A et B.
 - **Découpage** : `gui/pd.py` est séparé en `matrice` et `derouler` ; `gui/fenetre.py` et
   `gui/outils2.py` n'ont pas été touchés, la v0.2 n'en avait pas besoin.
+
+## v0.3
+- **Liste des séquences** : la logique est dans `core/liste.py`, sans Qt ; `gui/liste.py` ne fait que l'afficher. A, B et C
+  sont des rôles donnés à des lignes de la liste, et non des copies : il n'y a donc qu'un seul C.
+- **Jamais de choix silencieux** : un fichier ne va directement dans A, B ou C que s'il contient une seule séquence. Si une
+  séquence sur deux est inutilisable (vide), on ne choisit pas non plus celle qui reste.
+- **Même nom, séquence différente** : la seconde devient `nom_2`. Le nom d'origine reste en info-bulle. Même nom et même
+  séquence : une seule ligne.
+- **Séquences vides ou avec des caractères inattendus** : ignorées, avec leur nom et la raison.
+- **BLAST et recherche NCBI** : la cible par défaut est la liste, pour ne pas remplacer A ou B par inattention.
+- **Alignement multiple d'un fichier** : le fichier ouvert remplace la sélection comme source, et garde ses noms d'origine.
+- **Sessions** : format 1 inchangé, la liste est dans `parametres`. Une ancienne version ouvre une session v0.3 et y
+  retrouve A, B et C. Ouvrir une session remplace la liste, après confirmation si elle n'est pas vide.
+- **Ligne de commande** : sans `--nom-a`, `align` garde la première séquence, pour ne pas casser les scripts, mais avertit.
+- **Écran bas** : sous 300 points de haut, dotplot et alignement passent côte à côte ; empilés, le dotplot était illisible.
+- **Test modifié** : `test_depot.py` attendait une question (A et B prises) et un refus (trois fichiers). La v0.3 demande
+  l'inverse ; les deux attentes ont changé avec le comportement.
