@@ -104,3 +104,12 @@ def test_session_contenant_un_exercice():
 def test_parametres_v02_invalides(parametres, message):
     with pytest.raises(ValueError, match=message):
         session.depuis_json(_modifier(parametres=parametres))
+
+
+def test_session_trop_grosse_pour_etre_rouverte(tmp_path):
+    f = tmp_path / "s.json"
+    with pytest.raises(ValueError, match="trop volumineuse"):
+        session.ecrire(f, "é" * 10, taille_max=19)
+    assert not f.exists()
+    session.ecrire(f, "é" * 10, taille_max=20)
+    assert f.read_text(encoding="utf-8") == "é" * 10

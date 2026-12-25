@@ -1,0 +1,33 @@
+{
+  "format": "alignea-session",
+  "version": 1,
+  "application": "0.2.0",
+  "sequences": {
+    "A": {
+      "id": "seq1",
+      "sequence": "ACGTACGTTT"
+    },
+    "B": {
+      "id": "seq1",
+      "sequence": "ACGTACGAAA"
+    },
+    "C": {
+      "id": "seq3",
+      "sequence": "MKVLW"
+    }
+  },
+  "parametres": {
+    "mode": "local",
+    "match": 1.0,
+    "mismatch": -1.0,
+    "ouverture": -2.0,
+    "extension": -1.0,
+    "fenetre": 8,
+    "seuil": 8,
+    "complement_inverse": false,
+    "longueur_region": 5
+  },
+  "fenetres": {
+    "trio": null
+  }
+}

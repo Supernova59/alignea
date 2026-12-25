@@ -4,6 +4,7 @@ import json
 import math
 
 from core.fichiers import TAILLE_MAX, verifier_taille
+from core.liste import verifier_dict
 from core.pas_a_pas import probleme_depuis_dict
 from core.version import VERSION
 
@@ -17,7 +18,7 @@ NOMBRES = ("match", "mismatch", "ouverture", "extension")
 def vers_json(sequences, parametres, fenetres):
     """sequences : {"A": (id, séquence) ou None, …} ; parametres : mode, match, mismatch,
     ouverture, extension, fenetre, seuil, complement_inverse, longueur_region (régions communes),
-    programmation_dynamique (voir core.pas_a_pas.probleme_vers_dict) ;
+    programmation_dynamique (voir core.pas_a_pas.probleme_vers_dict), liste (voir core.liste) ;
     fenetres : {nom du dialogue: onglet actif ou None}, pour les fenêtres ouvertes."""
     return json.dumps({
         "format": FORMAT,
@@ -93,6 +94,13 @@ def depuis_json(texte):
         except ValueError as e:
             raise ValueError(f"session invalide : programmation dynamique, {e}")
         parametres["programmation_dynamique"] = probleme
+    # ajoutée par la v0.3 ; A, B et C restent dans `sequences`, que lisent les versions précédentes
+    if "liste" in p:
+        try:
+            verifier_dict(p["liste"])
+        except ValueError as e:
+            raise ValueError(f"session invalide : {e}")
+        parametres["liste"] = p["liste"]
     for nom, onglet in fenetres.items():
         _exiger(onglet is None or isinstance(onglet, str), f"fenêtre {nom}")
     return sequences, parametres, fenetres
@@ -105,3 +113,13 @@ def lire(chemin, taille_max=TAILLE_MAX):
             return depuis_json(f.read())
     except UnicodeDecodeError:
         raise ValueError("ce n'est pas un fichier JSON lisible")
+
+
+def ecrire(chemin, texte, taille_max=TAILLE_MAX):
+    """Écrit une session ; ValueError si elle serait trop grosse pour être rouverte."""
+    octets = texte.encode("utf-8")
+    if len(octets) > taille_max:
+        raise ValueError(f"session trop volumineuse ({len(octets) / 1024 ** 2:.0f} Mo, maximum "
+                         f"{taille_max / 1024 ** 2:.0f} Mo) : retire des séquences de la liste")
+    with open(chemin, "wb") as f:
+        f.write(octets)
