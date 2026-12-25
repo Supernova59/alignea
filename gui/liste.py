@@ -72,10 +72,10 @@ class ModeleSequences(QAbstractTableModel):
         return None
 
     # ------------------------------------------------ modifications
-    def ajouter(self, entrees):
+    def ajouter(self, entrees, reserves=()):
         # le nombre de nouvelles séquences n'est connu qu'après coup : essai sur la liste, puis annonce
         avant = len(self.liste)
-        bilan = self.liste.ajouter(entrees)
+        bilan = self.liste.ajouter(entrees, reserves)
         if bilan.nouvelles:
             nouvelles, self.liste.entrees = self.liste.entrees[avant:], self.liste.entrees[:avant]
             self.beginInsertRows(QModelIndex(), avant, avant + len(nouvelles) - 1)
@@ -396,8 +396,8 @@ class ListeMixin:
         self._afficher_roles()
         self.roles_changes.emit()
 
-    def ajouter_sequences(self, entrees):
-        bilan = self.panneau.modele.ajouter(entrees)
+    def ajouter_sequences(self, entrees, reserves=()):
+        bilan = self.panneau.modele.ajouter(entrees, reserves)
         self.panneau._selection()
         return bilan
 
@@ -433,8 +433,11 @@ class ListeMixin:
     def _importe(self, lectures, roles, parent, apres):
         premieres, nouvelles, renommees, deja, refusees = [], 0, 0, 0, []
         a_choisir = None
+        # tous les noms de l'import, à relever avant d'ajouter : un nom peut changer en entrant dans la liste
+        noms = {e.nom for lecture in lectures for e in lecture.entrees} | {
+            nom for lecture in lectures for nom, _ in lecture.refusees}
         for rang, lecture in enumerate(lectures):
-            bilan = self.ajouter_sequences(lecture.entrees)
+            bilan = self.ajouter_sequences(lecture.entrees, noms)
             nouvelles += len(bilan.nouvelles)
             renommees += len(bilan.renommees)
             deja += len(bilan.entrees) - len(bilan.nouvelles)

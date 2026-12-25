@@ -27,7 +27,8 @@ def _sequences(chemin):
 def _choisir(chemin, nom, option):
     """(id, séquence) à aligner : celle qui porte ce nom, sinon la première, avec un avertissement (sortie
     d'erreur) si le fichier en contient d'autres. Mêmes noms que dans l'application : si « x » est répété
-    avec une séquence différente, la seconde s'appelle x_2 (core/liste.py)."""
+    avec une séquence différente, la seconde s'appelle x_2, ou x_3 si le fichier
+    contient déjà un x_2 (core/liste.py)."""
     lecture = lire_fichier(chemin)
     if lecture.erreur:
         raise ValueError(f"{chemin} : {lecture.erreur}")
@@ -37,7 +38,7 @@ def _choisir(chemin, nom, option):
     for ident, raison in lecture.refusees:
         avertir(f"{ident} ignorée ({raison})")
     liste = ListeSequences()
-    renommees = liste.ajouter(lecture.entrees).renommees
+    renommees = liste.ajouter(lecture.entrees, [nom_refuse for nom_refuse, _ in lecture.refusees]).renommees
     for e in renommees:
         avertir(f"plusieurs séquences différentes s'appellent {e.nom_lu} ; l'une d'elles devient {e.nom}")
     noms = [e.nom for e in liste.entrees]

@@ -3,7 +3,8 @@
 Règles :
 - même nom et même séquence (majuscules et minuscules confondues) : la séquence n'est pas ajoutée une seconde fois ;
 - même nom mais séquence différente : les deux sont gardées, la seconde devient « nom_2 » (sans espace, pour rester
-  valable dans un FASTA ou un Newick) et `nom_lu` garde le nom d'origine ;
+  valable dans un FASTA ou un Newick) et `nom_lu` garde le nom d'origine. Si « nom_2 » est porté par une autre séquence
+  de la liste ou du même import, où qu'elle soit dans le fichier, on prend le premier numéro libre ;
 - A, B et C désignent des séquences de la liste ; une même séquence peut avoir plusieurs rôles."""
 import hashlib
 import os
@@ -43,6 +44,11 @@ class Entree:
     def paire(self):
         """(identifiant, séquence), la forme attendue par les calculs."""
         return self.nom, self.sequence
+
+    @property
+    def cle(self):
+        """Dit si un résultat porte bien sur cette séquence : même nom et même contenu."""
+        return self.nom, self.empreinte
 
     @property
     def description(self):
@@ -113,8 +119,11 @@ class ListeSequences:
         return len(self.entrees)
 
     # ------------------------------------------------ ajout et retrait
-    def ajouter(self, entrees):
-        """Ajoute des Entree à la fin de la liste ; voir Bilan."""
+    def ajouter(self, entrees, reserves=()):
+        """Ajoute des Entree à la fin de la liste ; voir Bilan. Un nom porté par une séquence de `entrees` n'est jamais
+        attribué à une autre ; reserves : autres noms du même import (autres fichiers, séquences ignorées)."""
+        entrees = list(entrees)
+        reserves = {e.nom for e in entrees}.union(reserves)
         presentes, nouvelles, renommees = [], [], []
         for e in entrees:
             cle = (e.nom_lu, e.empreinte)
@@ -123,7 +132,7 @@ class ListeSequences:
                 presentes.append(deja)
                 continue
             if e.nom in self._noms:
-                e.nom = self._nom_libre(e.nom_lu)
+                e.nom = self._nom_libre(e.nom_lu, reserves)
                 renommees.append(e)
             self._connues[cle] = self._noms[e.nom] = e
             self.entrees.append(e)
@@ -131,9 +140,9 @@ class ListeSequences:
             presentes.append(e)
         return Bilan(list(dict.fromkeys(presentes)), nouvelles, renommees)
 
-    def _nom_libre(self, nom):
+    def _nom_libre(self, nom, reserves):
         n = self._suffixes.get(nom, 1) + 1
-        while f"{nom}_{n}" in self._noms:
+        while f"{nom}_{n}" in self._noms or f"{nom}_{n}" in reserves:
             n += 1
         self._suffixes[nom] = n
         return f"{nom}_{n}"
@@ -199,13 +208,16 @@ def depuis_session(sequences, parametres):
     liste = ListeSequences()
     d = parametres.get("liste")
     if d is None:
+        reserves = {paire[0] for paire in sequences.values() if paire}
         for role in ROLES:
             if sequences.get(role):
                 nom, sequence = sequences[role]
-                liste.definir(role, liste.ajouter([Entree(nom or SANS_NOM, sequence, "session")]).entrees[0])
+                liste.definir(role, liste.ajouter([Entree(nom or SANS_NOM, sequence, "session")], reserves).entrees[0])
         return liste
     # une par une : le rang d'une entrée reste celui de la session, même si le fichier contient un doublon
-    placees = [liste.ajouter([Entree(e["nom"], e["sequence"], e.get("origine", ""), e.get("nom_lu", ""))]).entrees[0]
+    reserves = {e["nom"] for e in d["sequences"]}
+    placees = [liste.ajouter([Entree(e["nom"], e["sequence"], e.get("origine", ""), e.get("nom_lu", ""))],
+                             reserves).entrees[0]
                for e in d["sequences"]]
     for role, i in d.get("roles", {}).items():
         liste.definir(role, placees[i])

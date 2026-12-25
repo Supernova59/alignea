@@ -41,7 +41,8 @@ def test_meme_nom_sequence_differente_les_deux_sont_gardees():
 
 def test_le_nom_choisi_n_est_jamais_deja_pris():
     liste, _ = remplir(("x_2", "AAAA"), ("x", "ACGT"), ("x", "ACGA"), ("x_2", "CCCC"), ("x_3", "GGGG"))
-    assert noms(liste) == ["x_2", "x", "x_3", "x_2_2", "x_3_2"]
+    # le vrai x_3 garde son nom, même placé après : les numéros 2 et 3 sont pris, le second x devient x_4
+    assert noms(liste) == ["x_2", "x", "x_4", "x_2_2", "x_3"]
 
 
 def test_noms_vides_et_types_melanges():
@@ -177,3 +178,51 @@ def test_session_avec_un_doublon_ajoute_a_la_main():
     x = {"nom": "x", "sequence": "ACGT"}
     liste = depuis_session({}, {"liste": {"sequences": [x, x, {"nom": "y", "sequence": "GG"}], "roles": {"B": 2}}})
     assert noms(liste) == ["x", "y"] and liste.roles["B"].nom == "y"
+
+
+# ------------------------------------------------ noms réservés par le même import
+def par_sequence(liste):
+    return {e.sequence: e.nom for e in liste.entrees}
+
+
+@pytest.mark.parametrize("place", [0, 1, 2])
+def test_un_nom_du_meme_import_n_est_jamais_attribue_a_une_autre(place):
+    paires = [("x", "ACGT"), ("x", "GGGG")]
+    paires.insert(place, ("x_2", "TTTT"))
+    liste, bilan = remplir(*paires)
+    assert par_sequence(liste) == {"ACGT": "x", "GGGG": "x_3", "TTTT": "x_2"}
+    assert [e.sequence for e in bilan.renommees] == ["GGGG"]
+    liste.ajouter(preparer(paires)[0])                      # relire le fichier n'ajoute rien
+    assert len(liste) == 3
+
+
+def test_noms_reserves_en_chaine_et_face_a_la_liste():
+    liste, _ = remplir(("x", "ACGT"), ("x", "GGGG"), ("x_3", "CCCC"), ("x_2", "TTTT"), ("x_2", "AAAA"), ("x_2_2", "CGCG"))
+    assert par_sequence(liste) == {"ACGT": "x", "GGGG": "x_4", "CCCC": "x_3", "TTTT": "x_2", "AAAA": "x_2_3",
+                                   "CGCG": "x_2_2"}
+    liste, _ = remplir(("x", "ACGT"))
+    liste.ajouter(preparer([("x", "GGGG"), ("x_2", "TTTT")])[0])        # x était déjà dans la liste
+    assert par_sequence(liste) == {"ACGT": "x", "GGGG": "x_3", "TTTT": "x_2"}
+
+
+def test_nom_d_une_sequence_ignoree_ou_d_un_autre_fichier_du_meme_import():
+    liste = ListeSequences()
+    liste.ajouter(preparer([("x", "ACGT"), ("x", "GGGG")])[0], reserves=["x_2"])
+    assert noms(liste) == ["x", "x_3"]
+
+
+def test_session_garde_les_noms_reserves():
+    liste, bilan = remplir(("x", "ACGT"), ("x", "GGGG"), ("x_2", "TTTT"))
+    for role, e in zip("ABC", bilan.entrees):
+        liste.definir(role, e)
+    relue = aller_retour(liste)
+    assert relue.vers_dict() == liste.vers_dict() and [relue.roles[r].nom for r in "ABC"] == ["x", "x_3", "x_2"]
+
+
+@pytest.mark.parametrize("avec_liste", [False, True])
+def test_session_dont_deux_sequences_ont_le_meme_nom(avec_liste):
+    """Avant la v0.3, A et B pouvaient porter le même nom."""
+    sequences = {"A": ("x", "ACGT"), "B": ("x", "GGGG"), "C": ("x_2", "TTTT")}
+    d = {"sequences": [{"nom": n, "sequence": s} for n, s in sequences.values()], "roles": {"A": 0, "B": 1, "C": 2}}
+    liste = depuis_session(sequences, {"liste": d} if avec_liste else {})
+    assert {r: liste.roles[r].paire for r in "ABC"} == {"A": ("x", "ACGT"), "B": ("x_3", "GGGG"), "C": ("x_2", "TTTT")}

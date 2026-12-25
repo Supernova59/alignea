@@ -225,3 +225,24 @@ def test_les_autres_commandes_traitent_toutes_les_sequences(tmp_path, capsys):
     assert main(["motif", a, "A-C-G"]) == 0
     sortie = capsys.readouterr()
     assert "x : 2 occurrence(s)" in sortie.out and "y : 1 occurrence(s)" in sortie.out and not sortie.err
+
+
+@pytest.mark.parametrize("ordre", [(0, 1, 2), (2, 0, 1), (0, 2, 1)])
+@pytest.mark.parametrize("option", ["a", "b"])
+def test_align_prend_la_sequence_qui_porte_vraiment_ce_nom(tmp_path, capsys, ordre, option):
+    entrees = [("x", "ACGTACGT"), ("x", "GGGGGGGG"), ("x_2", "TTTTTTTT")]
+    n = _fasta(tmp_path, "n.fasta", *(entrees[i] for i in ordre))
+    q = _fasta(tmp_path, "q.fasta", ("q", "TTTTTTTT"))
+    fichiers = [n, q] if option == "a" else [q, n]
+    for nom, score in (("x_2", 8), ("x_3", None)):          # +1 par base identique ; x_3 : aucune base commune
+        assert main(["align", *fichiers, f"--nom-{option}", nom]) == 0
+        sortie = capsys.readouterr().out
+        assert sortie.startswith(f"{nom} vs q" if option == "a" else f"q vs {nom}")
+        assert ("TTTTTTTT" in sortie.replace("q", "")) and (score is None) == ("GGGG" in sortie)
+        assert score is None or f"score : {score}" in sortie
+
+
+def test_align_nom_d_une_sequence_ignoree(tmp_path, capsys):
+    n = _fasta(tmp_path, "n.fasta", ("x", "ACGT"), ("x", "GGGG"), ("x_2", ""))
+    assert main(["align", n, n, "--nom-b", "x_2"]) == 1     # surtout pas le second x
+    assert "aucune séquence nommée x_2" in capsys.readouterr().err
