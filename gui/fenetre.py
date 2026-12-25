@@ -606,6 +606,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         milieu = "".join("|" if x == y else " " for x, y in zip(la, lb))
         ident = milieu.count("|")
         texte = [f"Mode : {self.mode_calcule} | score : {score} | identité : {ident}/{len(la)}",
+                 "A : {} | B : {}".format(*(court(nom, 30) for nom in self.ids_align)),
                  self.info_bareme]
         if self.mode_calcule == "local" and la:
             texte.append(f"Région alignée : A {da + 1}–{fa} | B {db + 1}–{fb}")

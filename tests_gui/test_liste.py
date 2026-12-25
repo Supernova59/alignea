@@ -392,3 +392,13 @@ def test_scenario_de_la_liste(fenetre, attendre):
     fenetre.lancer_alignement()
     attendre(fenetre)
     assert "score : 31.5" in fenetre.sortie.toPlainText()
+
+
+def test_l_alignement_affiche_dit_quelles_sequences_il_compare(fenetre, attendre):
+    """Changer A ne prend qu'une touche : l'ancien résultat ne doit pas passer pour celui du nouveau A."""
+    fenetre.definir_sequence("A", ("mm_x", "ACGTACGT"))
+    fenetre.definir_sequence("B", ("hs<y>", "ACGTACGA"))
+    fenetre.lancer_alignement()
+    attendre(fenetre)
+    fenetre.definir_sequence("A", ("autre", "GGGG"))
+    assert "A : mm_x | B : hs<y>" in fenetre.sortie.toPlainText()

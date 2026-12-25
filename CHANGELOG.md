@@ -22,6 +22,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Déposer un fichier quand A et B sont prises ne pose plus de question : il va dans la liste.
 - Ouvrir une session demande confirmation si la liste n'est pas vide.
 - Fichiers et sessions sont lus en arrière-plan.
+- L'alignement affiché rappelle les noms des deux séquences comparées.
 - La fenêtre tient sur un écran de portable (1366 × 768 à 125 %) : dotplot et alignement s'y placent côte à côte.
 
 ### Corrigé
