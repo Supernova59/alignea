@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from core.comparaison import comparer
 from core.dotplot import dotplot, tracer_dotplot
-from core.genbank import lire_sequences
 from core.limites import CELLULES_DOTPLOT, evaluer, pire_paire
 from core.ncbi import telecharger_fasta
 from core.processus import executer
@@ -17,12 +16,13 @@ from core.rapport import table_comparaison
 from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
                            taille_acceptee, unique)
-from gui.exports import exporter_csv, unite
+from gui.exports import exporter_csv
+from gui.liste import FILTRE, court
 from gui.regions import PageRegions
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
-RIEN_EN_C = "C : (rien chargé) — A et B viennent de la fenêtre principale"
+RIEN_EN_C = "C : (rien) — à charger ici, ou à choisir dans la liste"
 
 
 def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_dot=None):
@@ -49,7 +49,6 @@ class DialogueTrio(FenetreOutil):
         self.tache = None
         self.tache_c = None
         self.recherche = None
-        self.seq_c = None
         self.page_regions = None        # onglet « Régions communes » de la dernière comparaison
         self.longueur_region = None     # longueur minimale choisie, None : selon la nature des séquences
         self.setWindowTitle("Comparaison de 3 séquences (A, B, C)")
@@ -59,7 +58,9 @@ class DialogueTrio(FenetreOutil):
         ligne = QHBoxLayout()
         btn_c = QPushButton("Charger C")
         btn_c.clicked.connect(self.charger_c)
-        self.label_c = QLabel(RIEN_EN_C)
+        self.label_c = QLabel()
+        self.maj_c()
+        fenetre.roles_changes.connect(self.maj_c)
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
         self.chk_auto = QCheckBox("Matrice BLOSUM automatique (80, 62 ou 45 : la plus proche du "
@@ -93,29 +94,28 @@ class DialogueTrio(FenetreOutil):
         self.onglets = QTabWidget()
         layout.addWidget(self.onglets, 1)
 
+    @property
+    def seq_c(self):
+        """C est la même dans toute l'application : celle de la liste."""
+        return self.fenetre.seqs["C"]
+
     def charger_c(self):
         reglages = parametres()
-        chemin, _ = QFileDialog.getOpenFileName(
-            self, "Ouvrir la séquence C", reglages.value("dossier", ""),
-            "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
-        if not chemin:
-            return
-        self.charger_fichier_c(chemin)
+        chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir la séquence C", reglages.value("dossier", ""), FILTRE)
+        if chemin:
+            self.charger_fichier_c(chemin)
 
-    def charger_fichier_c(self, chemin):
-        try:
-            entrees = lire_sequences(chemin)
-            if not entrees:
-                raise ValueError("aucune séquence trouvée")
-        except Exception as e:
-            avertir(self, "Erreur", f"Lecture impossible : {e}")
-            return
-        self.definir_c(entrees[0])
+    def charger_fichier_c(self, chemin, origine=None):
+        self.fenetre.importer([chemin], {0: "C"}, origine, parent=self, apres=lambda _: self.maj_c())
 
     def definir_c(self, entree):
         """Place (identifiant, séquence), ou None pour vider, dans C."""
-        self.seq_c = entree
-        self.label_c.setText(f"C : {entree[0]} — {len(entree[1])} {unite(entree[1])}" if entree else RIEN_EN_C)
+        self.fenetre.definir_sequence("C", entree)
+
+    def maj_c(self):
+        entree = self.fenetre.liste.roles["C"]
+        self.label_c.setText(f"C : {court(entree.nom)} — {entree.longueur}" if entree else RIEN_EN_C)
+        self.label_c.setToolTip(entree.description if entree else "")
 
     def _email(self):
         return self.fenetre.email_ncbi(self)
@@ -132,6 +132,7 @@ class DialogueTrio(FenetreOutil):
         if not email:
             return
         self.btn_ncbi_c.setEnabled(False)
+        self.origine_c = f"NCBI {accession}"
         self.label_c.setText(f"C : téléchargement de {accession}…")
         self.tache_c = Travailleur(telecharger_fasta, accession, email)
         self.tache_c.termine.connect(self._c_telecharge)
@@ -141,7 +142,7 @@ class DialogueTrio(FenetreOutil):
     def _c_telecharge(self, chemin):
         self.tache_c.wait()
         self.btn_ncbi_c.setEnabled(True)
-        self.charger_fichier_c(str(chemin))
+        self.charger_fichier_c(str(chemin), self.origine_c)
 
     def _c_echec(self, message):
         self.tache_c.wait()
@@ -156,12 +157,12 @@ class DialogueTrio(FenetreOutil):
             self.recherche.setWindowTitle("Rechercher la séquence C (NCBI)")
             self.recherche.resize(700, 450)
             self.page_recherche = PageNCBI(self, cibles=("C",),
-                                           charger=lambda _cle, chemin: self._c_trouve(chemin))
+                                           charger=lambda _role, chemin, origine: self._c_trouve(chemin, origine))
             QVBoxLayout(self.recherche).addWidget(self.page_recherche)
         ramener(self.recherche)
 
-    def _c_trouve(self, chemin):
-        self.charger_fichier_c(chemin)
+    def _c_trouve(self, chemin, origine):
+        self.charger_fichier_c(chemin, origine)
         self.recherche.hide()
 
     def comparer(self):
@@ -170,7 +171,7 @@ class DialogueTrio(FenetreOutil):
         seqs = self.fenetre.seqs
         if not (seqs.get("A") and seqs.get("B") and self.seq_c):
             message(self, "Comparaison",
-                                    "Charge A et B dans la fenêtre principale, puis C ici.")
+                                    "Choisis A, B et C dans la liste de la fenêtre principale, ou charge C ici.")
             return
         sequences = {f"A ({seqs['A'][0]})": seqs["A"][1],
                      f"B ({seqs['B'][0]})": seqs["B"][1],

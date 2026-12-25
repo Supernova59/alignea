@@ -78,6 +78,8 @@ def obtenir(fenetre, attribut, classe):
         setattr(fenetre, attribut, dialogue)
         if getattr(dialogue, "CLE_GEOMETRIE", None):
             restaurer_geometrie(dialogue, dialogue.CLE_GEOMETRIE)
+        place = fenetre.screen().availableGeometry()        # écran de portable : ne pas déborder
+        dialogue.resize(min(dialogue.width(), place.width()), min(dialogue.height(), place.height() - 40))
     return dialogue
 
 

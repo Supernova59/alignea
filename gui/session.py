@@ -1,15 +1,26 @@
 """Fichier > Ouvrir / Enregistrer une session (format : core/session.py)."""
-from pathlib import Path
-
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from core import session
+from core.liste import depuis_session
 from core.pas_a_pas import probleme_depuis_dict, probleme_vers_dict
 from gui.dialogues import avertir, message, montrer_onglet, obtenir
 from gui.didactique import DialogueCours
-from gui.exports import choisir_sortie, ecrire
+from gui.exports import choisir_sortie
+from gui.trio import DialogueTrio
 
 FILTRE = "Session Alignea (*.json)"
+
+
+def _lire(chemin):
+    """(ListeSequences, paramètres, fenêtres) d'un fichier de session."""
+    sequences, parametres, fenetres = session.lire(chemin)
+    return depuis_session(sequences, parametres), parametres, fenetres
+
+
+def _ecrire(chemin, *etat):
+    session.ecrire(chemin, session.vers_json(*etat))
 
 
 class SessionMixin:
@@ -17,11 +28,12 @@ class SessionMixin:
 
     def _etat_session(self):
         trio = getattr(self, "_trio", None)
-        sequences = dict(self.seqs, C=trio.seq_c if trio is not None else None)
+        sequences = self.seqs
         parametres = {"mode": self.mode.currentText(),
                       **{k: v.value() for k, v in self.params.items()},
                       "fenetre": self.spin.value(), "seuil": self.seuil.value(),
-                      "complement_inverse": self.chk_rc.isChecked()}
+                      "complement_inverse": self.chk_rc.isChecked(),
+                      "liste": self.liste.vers_dict()}
         if trio is not None and trio.longueur_region:
             parametres["longueur_region"] = trio.longueur_region
         cours = getattr(self, "_cours", None)
@@ -38,28 +50,63 @@ class SessionMixin:
 
     def enregistrer_session(self):
         chemin = choisir_sortie(self, "Enregistrer la session", FILTRE, ".json")
-        if chemin and ecrire(self, lambda: Path(chemin).write_text(
-                session.vers_json(*self._etat_session()), encoding="utf-8")):
-            self.statusBar().showMessage(f"Session enregistrée : {chemin}", 5000)
+        if chemin:
+            self.lancer("Enregistrement de la session", _ecrire,
+                        lambda _: self.statusBar().showMessage(f"Session enregistrée : {chemin}", 5000),
+                        chemin, *self._etat_session())
 
     def ouvrir_session(self):
         chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir une session", "",
                                                 FILTRE + ";;Tous (*)")
         if chemin:
-            self.charger_session(chemin)
+            self.ouvrir_fichier_session(chemin)
+
+    def ouvrir_fichier_session(self, chemin):
+        """Lecture en arrière-plan, puis confirmation si la liste contient déjà des séquences."""
+        if self._session_impossible():
+            return
+        self.lancer("Ouverture de la session", _lire, lambda lue: self._remplacer_par(chemin, lue), chemin)
+
+    def _remplacer_par(self, chemin, lue):
+        if not len(self.liste) or self.confirmer_remplacement(len(self.liste)):
+            self._appliquer_session(chemin, *lue)
+
+    def confirmer_remplacement(self, n):
+        """Méthode séparée pour les tests."""
+        boite = QMessageBox(QMessageBox.Question, "Ouvrir une session",
+                            f"La session remplace la liste actuelle ({n} séquence{'s' * (n > 1)}), A, B et C comprises.",
+                            QMessageBox.Cancel, self)
+        ouvrir = boite.addButton("Remplacer", QMessageBox.AcceptRole)
+        boite.setDefaultButton(ouvrir)
+        boite.setWindowModality(Qt.WindowModal)
+        boite.exec()
+        return boite.clickedButton() is ouvrir
+
+    def _session_impossible(self):
+        if self._occupe or self.imports.tache is not None:
+            message(self, "Session", "Un calcul ou une lecture est en cours : attends la fin.")
+            return True
+        return False
 
     def charger_session(self, chemin):
-        if self._occupe:
-            message(self, "Session", "Un calcul est en cours : attends qu'il se termine.")
+        """Ouvre une session tout de suite et sans confirmation (auto-vérification, tests)."""
+        if self._session_impossible():
             return False
         try:
-            sequences, p, fenetres = session.lire(chemin)
+            lue = _lire(chemin)
         except (OSError, ValueError) as e:
             avertir(self, "Session", f"Lecture impossible : {e}")
             return False
+        self._appliquer_session(chemin, *lue)
+        return True
+
+    def _appliquer_session(self, chemin, liste, p, fenetres):
         self._effacer_resultats()
-        for cle in ("A", "B"):
-            self.definir_sequence(cle, sequences[cle])
+        self.panneau.recherche.clear()
+        self.panneau.demander_role(None)
+        self.panneau.modele.remplacer(liste)
+        self.panneau.dire("")
+        self._roles_modifies()
         # après les séquences : leur type (ADN/protéine) change la stringence par défaut
         if "mode" in p:
             self.mode.setCurrentText(p["mode"])
@@ -75,21 +122,19 @@ class SessionMixin:
 
         trio = getattr(self, "_trio", None)
         if trio is not None:
-            trio.definir_c(None)
             trio.longueur_region = None
         if "programmation_dynamique" in p:
             obtenir(self, "_cours", DialogueCours).page_pd.definir_probleme(
                 probleme_depuis_dict(p["programmation_dynamique"]))
+        if "longueur_region" in p:
+            obtenir(self, "_trio", DialogueTrio).longueur_region = p["longueur_region"]
         for nom in self.DIALOGUES_SESSION:
-            if nom in fenetres or (nom == "trio" and sequences["C"]):
+            # avant la v0.3, C n'était visible que dans la fenêtre de comparaison
+            if nom in fenetres or (nom == "trio" and liste.roles["C"] and "liste" not in p):
                 dialogue = getattr(self, f"ouvrir_{nom}")()
-                if nom == "trio":
-                    dialogue.definir_c(sequences["C"])
-                    dialogue.longueur_region = p.get("longueur_region")
-                elif fenetres[nom] and hasattr(dialogue, "onglets"):
+                if fenetres.get(nom) and hasattr(dialogue, "onglets"):
                     montrer_onglet(dialogue.onglets, fenetres[nom])
         self.statusBar().showMessage(f"Session ouverte : {chemin}", 5000)
-        return True
 
     def _effacer_resultats(self):
         """Les résultats affichés ne correspondraient plus aux séquences chargées."""

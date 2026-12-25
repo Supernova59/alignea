@@ -1,21 +1,21 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
-                               QMessageBox, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
+                               QMessageBox, QSizePolicy, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
                                QTextEdit, QCheckBox, QStackedWidget, QApplication, QSplitter)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
-from core.genbank import lire_sequences
 from core.dotplot import dotplot, tracer_dotplot
 from core.alignement import aligner_complet, type_sequence
 from core.chemins import icone_application
 from core.limites import CELLULES_DOTPLOT
 from core.processus import executer
+from core.liste import ROLES
 from core.version import NOM
 from core.ncbi import telecharger_fasta
 from core.sequences import complement_inverse
@@ -35,16 +35,33 @@ from gui.dialogues import message, montrer_onglet, taille_acceptee
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.theme import CHOIX, appliquer_theme, police_mono
+from gui.liste import FILTRE, VERS_LISTE, ListeMixin, court
 from gui.stringence import ajuster_seuil, nature, stringence_par_defaut
 
-ACCUEIL = ("Charge une séquence A et B, puis lance un dotplot ou un alignement.\n\n"
-           "Dépose ici un ou deux fichiers FASTA, ou passe par Fichier > Charger\n"
-           "(Ctrl+O / Ctrl+Shift+O) ou un téléchargement NCBI ;\n"
-           "le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie, cours…).")
+ACCUEIL = ("Choisis une séquence A et une séquence B, puis lance un dotplot ou un alignement.\n\n"
+           "Dépose ici tes fichiers FASTA, ou passe par Fichier > Charger (Ctrl+O / Ctrl+Shift+O)\n"
+           "ou un téléchargement NCBI : tout arrive dans la liste de gauche.\n"
+           "Le menu Analyses ouvre les autres outils (BLAST, NCBI, phylogénie…).")
+
+
+HAUTEUR_COTE_A_COTE = 300       # au-dessous, dotplot et alignement côte à côte plutôt que l'un sur l'autre
+COTE_A_COTE = [400, 600]        # l'alignement a besoin de 60 caractères de large
+
+
+class CanvasExact(FigureCanvasQTAgg):
+    """matplotlib perd un pixel d'arrondi pour certaines tailles (803 / 100 × 100 < 803), et affiche alors
+    une ligne de pixels quelconques au bord."""
+
+    def resizeEvent(self, evenement):
+        super().resizeEvent(evenement)
+        taille, dpi = evenement.size() * self.device_pixel_ratio, self.figure.dpi
+        self.figure.set_size_inches((taille.width() + 0.1) / dpi, (taille.height() + 0.1) / dpi, forward=False)
 
 
 class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin,
-              SessionMixin, QMainWindow):
+              SessionMixin, ListeMixin, QMainWindow):
+    roles_changes = Signal()        # A, B ou C a changé
+
     def __init__(self, presence=None):
         super().__init__()
         self.presence = presence
@@ -57,15 +74,26 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.choix_theme = "systeme"
         appliquer_theme(QApplication.instance(), self.choix_theme)
         QApplication.instance().styleHints().colorSchemeChanged.connect(self._schema_systeme)
-        self.seqs = {"A": None, "B": None}  # (identifiant, séquence)
+        self._creer_liste()         # self.liste, self.seqs (voir gui/liste.py)
         self.labels = {}
         self.analyse = None         # dernier alignement affiché (voir core.rapport)
         self.contexte_dot = None    # séquences et réglages du dotplot affiché
-        self.types = {"A": None, "B": None}  # type_sequence mis en cache au chargement
 
         centre = QWidget()
-        self.setCentralWidget(centre)
         layout = QVBoxLayout(centre)
+        layout.setContentsMargins(0, 0, 0, 0)
+        # la liste des séquences à gauche, tout le reste à droite
+        self.partage = QSplitter(Qt.Horizontal)
+        self.partage.setChildrenCollapsible(False)
+        self.partage.setHandleWidth(8)
+        self.partage.addWidget(self.panneau)
+        self.partage.addWidget(centre)
+        self.partage.setStretchFactor(1, 1)
+        racine = QWidget()
+        self.setCentralWidget(racine)
+        rangee = QHBoxLayout(racine)
+        rangee.addWidget(self.b_deplier, 0, Qt.AlignTop)
+        rangee.addWidget(self.partage, 1)
 
         layout.addWidget(self._cadre_sequences())
         reglages = QHBoxLayout()
@@ -85,19 +113,18 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
 
         # résultats : dotplot en haut, alignement texte en bas, séparés par une poignée
         self.separateur = QSplitter(Qt.Vertical)
-        self.separateur.setObjectName("resultats")        # poignée courte et centrée (gui/theme.py)
         self.separateur.setChildrenCollapsible(False)
         self.separateur.setHandleWidth(8)
         self.figure = Figure(figsize=(5, 5), layout="tight")   # recalculé à chaque redimensionnement
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        self.canvas.setMinimumHeight(120)
+        self.canvas = CanvasExact(self.figure)
+        self.canvas.setMinimumHeight(100)
         self.separateur.addWidget(self.canvas)
 
         self.sortie = QTextEdit()
         self.sortie.setReadOnly(True)
         self.sortie.setFont(police_mono())
         self.sortie.setLineWrapMode(QTextEdit.NoWrap)      # défilement horizontal
-        self.sortie.setMinimumHeight(self.sortie.fontMetrics().lineSpacing() * 6 + 16)
+        self.sortie.setMinimumHeight(self.sortie.fontMetrics().lineSpacing() * 5 + 16)
         self.separateur.addWidget(self.sortie)
         self.separateur.setStretchFactor(0, 3)
         self.separateur.setStretchFactor(1, 2)
@@ -123,17 +150,37 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     # ---------- disposition (tailles mémorisées entre deux lancements) ----------
     def _restaurer_disposition(self):
         if not restaurer_geometrie(self, "fenetre"):
-            self.resize(980, 820)
+            place = self.screen().availableGeometry()
+            self.resize(min(1180, place.width() - 20), min(820, place.height() - 50))
         try:
             tailles = lire_tailles(parametres().value("fenetre/separateur"))
         except Exception:
             tailles = None
         self._tailles_normales = tailles or tailles_initiales(1000)
         self.separateur.setSizes(self._tailles_normales)
+        self._restaurer_liste()
+        self.zone.installEventFilter(self)
+
+    def _orienter_resultats(self):
+        """Écran bas (portable) : dotplot à gauche de l'alignement, sinon il serait minuscule."""
+        sens = Qt.Horizontal if self.zone.height() < HAUTEUR_COTE_A_COTE else Qt.Vertical
+        if sens == self.separateur.orientation():
+            return
+        if sens == Qt.Horizontal and not self.canvas.isHidden():
+            self._tailles_normales = self.separateur.sizes()
+        self.separateur.setOrientation(sens)
+        self.separateur.setSizes(self._tailles_normales if sens == Qt.Vertical else COTE_A_COTE)
+
+    def eventFilter(self, objet, evenement):
+        if objet is self.zone and evenement.type() == QEvent.Resize:
+            self._orienter_resultats()
+        return super().eventFilter(objet, evenement)
 
     def _memoriser_disposition(self):
         memoriser_geometrie(self, "fenetre")
-        tailles = self._tailles_normales if self.canvas.isHidden() else self.separateur.sizes()
+        self._memoriser_liste()
+        normale = not self.canvas.isHidden() and self.separateur.orientation() == Qt.Vertical
+        tailles = self.separateur.sizes() if normale else self._tailles_normales
         if lire_tailles(tailles):
             try:
                 parametres().setValue("fenetre/separateur", ecrire_tailles(tailles))
@@ -143,26 +190,30 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def agrandir_resultat(self):
         """Le texte du résultat occupe toute la zone centrale (dotplot masqué)."""
         if not self.canvas.isHidden():
-            self._tailles_normales = self.separateur.sizes()
+            if self.separateur.orientation() == Qt.Vertical:
+                self._tailles_normales = self.separateur.sizes()
             self.canvas.hide()
         self.zone.setCurrentIndex(1)
 
     def retablir_disposition(self):
         """Dotplot réaffiché, partage 60/40."""
         self.canvas.show()
-        total = sum(self.separateur.sizes()) or self.separateur.height()
-        self.separateur.setSizes(tailles_initiales(total))
+        self._tailles_normales = tailles_initiales(1000)
+        vertical = self.separateur.orientation() == Qt.Vertical
+        self.separateur.setSizes(self._tailles_normales if vertical else COTE_A_COTE)
 
     def _cadre_sequences(self):
         cadre = QGroupBox("Séquences")
         grille = QGridLayout(cadre)
-        for ligne, cle in enumerate(("A", "B")):
+        # deux rangées seulement : la fenêtre doit tenir sur un écran de portable
+        for rang, cle in enumerate(("A", "B")):
             bouton = QPushButton(f"Charger FASTA {cle}…")
             bouton.clicked.connect(lambda _=False, c=cle: self.charger(c))
             self.labels[cle] = QLabel("(rien chargé)")
             self.labels[cle].setTextInteractionFlags(Qt.TextSelectableByMouse)
-            grille.addWidget(bouton, ligne, 0)
-            grille.addWidget(self.labels[cle], ligne, 1, 1, 4)
+            self.labels[cle].setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            grille.addWidget(bouton, 0, 3 * rang)
+            grille.addWidget(self.labels[cle], 0, 3 * rang + 1, 1, 2)
 
         self.accession = QLineEdit()
         self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")
@@ -171,16 +222,18 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.email.setPlaceholderText("e-mail (NCBI_EMAIL utilisé si vide)" if os.environ.get("NCBI_EMAIL")
                                       else "e-mail (requis par NCBI)")
         self.cible = QComboBox()
-        self.cible.addItems(["A", "B"])
+        self.cible.addItems([*ROLES, VERS_LISTE])
         self.btn_ncbi = QPushButton("Télécharger")
         self.btn_ncbi.clicked.connect(self.telecharger)
-        grille.addWidget(QLabel("NCBI :"), 2, 0, Qt.AlignRight)
-        grille.addWidget(self.accession, 2, 1)
-        grille.addWidget(self.email, 2, 2)
-        grille.addWidget(self.cible, 2, 3)
-        grille.addWidget(self.btn_ncbi, 2, 4)
+        ncbi = QHBoxLayout()
+        ncbi.addWidget(QLabel("NCBI :"))
+        ncbi.addWidget(self.accession, 1)
+        ncbi.addWidget(self.email, 1)
+        ncbi.addWidget(self.cible)
+        ncbi.addWidget(self.btn_ncbi)
+        grille.addLayout(ncbi, 1, 0, 1, 6)
         grille.setColumnStretch(1, 1)
-        grille.setColumnStretch(2, 1)
+        grille.setColumnStretch(4, 1)
         return cadre
 
     def _cadre_dotplot(self):
@@ -203,14 +256,16 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self._nature_dot = "nucleotide"
         self.spin.valueChanged.connect(self._fenetre_changee)
         self.chk_rc = QCheckBox("B en complément inverse")
-        forme.addRow(self.chk_rc)
         self.btn_dot = QPushButton("Dotplot")
         self.btn_dot.clicked.connect(self.tracer)
-        forme.addRow(self.btn_dot)
+        bas = QHBoxLayout()
+        bas.addWidget(self.chk_rc)
+        bas.addWidget(self.btn_dot, 1)
+        forme.addRow(bas)
         return cadre
 
     def _cadre_alignement(self):
-        cadre = QGroupBox("Alignement (barème)")
+        cadre = QGroupBox("Alignement (barème ADN ; protéines : BLOSUM62, gap −10/−1)")
         grille = QGridLayout(cadre)
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
@@ -231,9 +286,6 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             ligne, colonne = 1 + i // 2, 2 * (i % 2)
             grille.addWidget(QLabel(nom + " :"), ligne, colonne)
             grille.addWidget(spin, ligne, colonne + 1)
-        note = QLabel("barème ADN ; protéines : BLOSUM62, gap −10/−1")
-        note.setObjectName("note")
-        grille.addWidget(note, 3, 0, 1, 4)
         self.btn_align = QPushButton("Aligner")
         self.btn_align.clicked.connect(self.lancer_alignement)
         grille.addWidget(self.btn_align, 0, 3)
@@ -251,11 +303,12 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def _stringence_selon_type(self):
         """Applique les défauts quand la nature des séquences change (ADN ↔ protéines),
         sans écraser un réglage fait pour la même nature."""
-        actuelle = nature(self.types.values())
+        types = [e and e.type for e in (self.liste.roles["A"], self.liste.roles["B"])]
+        actuelle = nature(types)
         if actuelle == self._nature_dot:
             return
         self._nature_dot = actuelle
-        fenetre, seuil = stringence_par_defaut(self.types.values())
+        fenetre, seuil = stringence_par_defaut(types)
         self.spin.setValue(fenetre)
         self.seuil.setValue(seuil)
 
@@ -276,6 +329,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         ajouter(fichier, "charger_a", "Charger la séquence &A…", lambda: self.charger("A"), "Ctrl+O")
         ajouter(fichier, "charger_b", "Charger la séquence &B…", lambda: self.charger("B"),
                 "Ctrl+Shift+O")
+        ajouter(fichier, "ajouter", "Ajouter des séquences à la &liste…", self.ajouter_fichiers, "Ctrl+L")
         ajouter(fichier, "ncbi", "&Télécharger depuis NCBI", self.telecharger_menu)
         fichier.addSeparator()
         ajouter(fichier, "ouvrir_session", "Ouvrir une &session…", self.ouvrir_session)
@@ -300,6 +354,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
                 ajouter(analyses, cle, texte, lambda c=cle: self.ouvrir_analyse(c))
 
         affichage = barre.addMenu("Affic&hage")
+        action = ajouter(affichage, "liste", "&Liste des séquences",
+                         lambda: self.replier_liste(not self.panneau.isHidden()), "F9")
+        action.setCheckable(True)
+        ajouter(affichage, "chercher", "Re&chercher dans la liste", self.chercher_dans_liste, QKeySequence.Find)
+        affichage.addSeparator()
         ajouter(affichage, "agrandir", "&Agrandir le résultat", self.agrandir_resultat,
                 "Ctrl+Shift+R")
         ajouter(affichage, "retablir", "&Rétablir la disposition", self.retablir_disposition,
@@ -347,38 +406,23 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
 
     def charger(self, cle):
         reglages = parametres()
-        chemin, _ = QFileDialog.getOpenFileName(
-            self, "Ouvrir un FASTA", reglages.value("dossier", ""),
-            "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)")
+        chemin, _ = QFileDialog.getOpenFileName(self, f"Ouvrir la séquence {cle}", reglages.value("dossier", ""),
+                                                FILTRE)
         if chemin:
             reglages.setValue("dossier", str(Path(chemin).parent))
-        if not chemin:
-            return
-        self.charger_chemin(cle, chemin)
+            self.charger_chemin(cle, chemin)
 
-    def charger_chemin(self, cle, chemin):
-        try:
-            entrees = lire_sequences(chemin)
-            if not entrees:
-                raise ValueError("aucune séquence trouvée")
-        except Exception as e:
-            QMessageBox.warning(self, "Erreur", f"Lecture impossible : {e}")
-            return
-        # première séquence du fichier
-        self.definir_sequence(cle, entrees[0],
-                              f" (+{len(entrees) - 1} ignorées)" if len(entrees) > 1 else "")
+    def charger_chemin(self, cle, chemin, origine=None):
+        """Lit un fichier en arrière-plan. cle : A, B ou C si le fichier contient une seule séquence,
+        None pour l'ajouter seulement à la liste."""
+        self.importer([chemin], {0: cle} if cle else None, origine)
 
-    def definir_sequence(self, cle, entree, suite=""):
-        """Place (identifiant, séquence), ou None pour vider, dans A ou B."""
-        self.seqs[cle] = entree
-        if entree is None:
-            self.types[cle] = None
-            self.labels[cle].setText("(rien chargé)")
-        else:
-            ident, seq = entree
-            self.types[cle] = type_sequence(seq)
-            unite = "pb" if self.types[cle] == "nucleotide" else "aa"
-            self.labels[cle].setText(f"{ident} — {len(seq)} {unite}{suite}")
+    def _afficher_roles(self):
+        """Noms affichés pour A et B, après tout changement de rôle."""
+        for cle, label in self.labels.items():
+            entree = self.liste.roles[cle]
+            label.setText(f"{court(entree.nom, 30)} — {entree.longueur}" if entree else "(rien chargé)")
+            label.setToolTip(entree.description if entree else "")
         self._stringence_selon_type()
         self.maj_etat()
 
@@ -407,19 +451,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         if action == "refuser":
             message(self, "Dépôt", valeur)
         elif action == "session":
-            self.charger_session(valeur)
+            self.ouvrir_fichier_session(valeur)
         elif action == "charger":
-            for cle, chemin in valeur.items():
-                self.charger_chemin(cle, chemin)
+            self.importer(list(valeur.values()), dict(enumerate(valeur)))
         else:
-            boite = QMessageBox(QMessageBox.Question, "Dépôt", "A et B sont déjà chargées. "
-                                f"Que remplacer par « {Path(valeur).name} » ?",
-                                QMessageBox.Cancel, self)
-            boutons = {boite.addButton(f"Séquence {c}", QMessageBox.AcceptRole): c for c in "AB"}
-            boite.exec()
-            cle = boutons.get(boite.clickedButton())
-            if cle:
-                self.charger_chemin(cle, valeur)
+            self.importer(valeur)
 
     def statut(self, texte):
         self.statusBar().showMessage(texte)
@@ -434,7 +470,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         """Active seulement ce qui a un sens : calculs si A et B sont chargées et que rien
         ne tourne, téléchargement si une accession est saisie, exports s'il y a un résultat."""
         libre = not self._occupe
-        pret = libre and all(self.seqs.values())
+        attendues = self.imports.roles_attendus()       # A ou B en cours de lecture
+        pret = libre and all(self.liste.roles[c] for c in "AB") and not attendues & {"A", "B"}
         self.btn_dot.setEnabled(pret)
         self.btn_align.setEnabled(pret)
         self.btn_ncbi.setEnabled(libre and bool(self.accession.text().strip()))
@@ -450,16 +487,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self._maj_barre_etat()
 
     def _maj_barre_etat(self):
-        parties = []
-        for cle, entree in self.seqs.items():
-            if entree:
-                ident, seq = entree
-                unite = "pb" if self.types[cle] == "nucleotide" else "aa"
-                parties.append(f"{cle} : {ident} ({len(seq)} {unite})")
-            else:
-                parties.append(f"{cle} : —")
-        self.etat_seqs.setText("  ·  ".join(parties))
-        types = {self.types[cle] for cle, e in self.seqs.items() if e}
+        roles = self.liste.roles
+        self.etat_seqs.setText("  ·  ".join(
+            f"{cle} : {court(e.nom, 18)} ({e.longueur})" if e else f"{cle} : —"
+            for cle, e in roles.items() if e or cle != "C"))
+        types = {roles[cle].type for cle in "AB" if roles[cle]}
         nature = "protéines" if "proteine" in types else "ADN" if types else ""
         self.etat_mode.setText(f"Mode : {self.mode.currentText()}" + (f" ({nature})" if nature else ""))
 
@@ -499,6 +531,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             blast.annuler()
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
+        self.imports.attendre()
         for nom in self.FENETRES_OUTILS:
             fenetre_outil = getattr(self, nom, None)
             if fenetre_outil is None:
@@ -534,7 +567,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def _afficher_dotplot(self, matrice):
         if self.canvas.isHidden():          # résultat agrandi : on réaffiche le dotplot
             self.canvas.show()
-            self.separateur.setSizes(self._tailles_normales)
+            vertical = self.separateur.orientation() == Qt.Vertical
+            self.separateur.setSizes(self._tailles_normales if vertical else COTE_A_COTE)
         self.contexte_dot = self._contexte_calcul
         self.figure.clear()
         tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
@@ -598,9 +632,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         email = self.email.text().strip()
         parametres().setValue("email", email)
         accession = self.accession.text().strip()
-        self.cible_tel = self.cible.currentText()
+        cible = self.cible.currentText()
+        self.cible_tel = (cible if cible in ROLES else None, f"NCBI {accession}")
         self.lancer(f"Téléchargement de {accession}", telecharger_fasta,
                     self._fichier_telecharge, accession, email)
 
     def _fichier_telecharge(self, chemin):
-        self.charger_chemin(self.cible_tel, str(chemin))
+        role, origine = self.cible_tel
+        self.charger_chemin(role, str(chemin), origine)

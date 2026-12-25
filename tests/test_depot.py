@@ -17,7 +17,8 @@ def test_module_sans_qt():
     (False, False, ("charger", {"A": "x.fa"})),
     (True, False, ("charger", {"B": "x.fa"})),
     (False, True, ("charger", {"A": "x.fa"})),
-    (True, True, ("demander", "x.fa")),
+    # v0.3 : plus de question, la séquence va dans la liste et l'utilisateur choisit
+    (True, True, ("liste", ["x.fa"])),
 ])
 def test_un_fichier(a, b, attendu):
     assert repartir(["x.fa"], a, b) == attendu
@@ -35,4 +36,9 @@ def test_session():
 
 def test_refus():
     assert repartir([], False, False)[0] == "refuser"
-    assert "deux" in repartir(["1", "2", "3"], False, False)[1]
+
+
+@pytest.mark.parametrize("a, b", [(False, False), (True, False), (True, True)])
+def test_autant_de_fichiers_qu_on_veut(a, b):
+    # refusé avant la v0.3 ; aucun ne va dans A ou B d'office
+    assert repartir(["1", "2", "3"], a, b) == ("liste", ["1", "2", "3"])

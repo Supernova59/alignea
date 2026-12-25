@@ -84,9 +84,7 @@ QLabel#accueil {{
     border: 2px dashed {c['bord']}; border-radius: 10px; padding: 24px;
 }}
 QLabel#note {{ color: {c['discret']}; }}
-QSplitter::handle {{ background: {c['bord']}; border-radius: 2px; }}
-QSplitter#resultats::handle {{ margin: 2px 60px; }}
-QSplitter::handle:horizontal {{ margin: 60px 2px; }}
+QSplitter::handle {{ background: {c['bord']}; border-radius: 2px; margin: 2px; }}
 QSplitter::handle:hover {{ background: {c['accent']}; }}
 QToolTip {{ background: {c['surface']}; color: {c['texte']}; border: 1px solid {c['bord']}; }}
 """
