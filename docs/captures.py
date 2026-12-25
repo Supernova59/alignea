@@ -32,6 +32,17 @@ def attendre(objet):
         app.processEvents()
 
 
+def charger(f, role, nom):
+    f.charger_chemin(role, str(EX / nom))
+    lire(f)
+
+
+def lire(f):
+    """Attend la fin des lectures de fichiers en arrière-plan."""
+    while f.imports.tache is not None:
+        attendre(f.imports)
+
+
 def capturer(fenetre, nom):
     for _ in range(5):
         app.processEvents()
@@ -56,8 +67,12 @@ def main():
     f.changer_theme("clair")
     f.resize(1100, 860)
     f.show()
-    f.charger_chemin("A", str(EX / "trx_hp.fasta"))
-    f.charger_chemin("B", str(EX / "trx_sa.fasta"))
+    charger(f, "A", "trx_hp.fasta")
+    charger(f, "B", "trx_sa.fasta")
+    f.importer([str(EX / nom) for nom in ("tm.fasta", "orf.fasta", "contigs.fasta", "m1.fasta", "m2.fasta")])
+    lire(f)
+    f.definir_role("C", f.liste.entrees[2])
+    f.panneau.dire("")
     f.tracer()
     attendre(f)
     f.lancer_alignement()
@@ -67,18 +82,21 @@ def main():
     capturer(f, "sombre.png")
     f.changer_theme("clair")
 
+    f.panneau.modele.retirer(f.liste.entrees[3:])
     trio = f.ouvrir_trio()
     trio.resize(900, 640)
     trio.charger_fichier_c(str(EX / "tm.fasta"))
+    lire(f)
     trio.comparer()
     attendre(trio)
     trio.onglets.setCurrentIndex(1)
     capturer(trio, "trio.png")
 
     # trois courtes séquences proches (exemples/t1 à t3) : la carte reste lisible
-    f.charger_chemin("A", str(EX / "t1.fasta"))
-    f.charger_chemin("B", str(EX / "t2.fasta"))
+    charger(f, "A", "t1.fasta")
+    charger(f, "B", "t2.fasta")
     trio.charger_fichier_c(str(EX / "t3.fasta"))
+    lire(f)
     trio.comparer()
     attendre(trio)
     attendre(trio.page_regions)
@@ -86,7 +104,7 @@ def main():
     trio.page_regions.table.selectRow(1)
     capturer(trio, "regions.png")
 
-    f.charger_chemin("A", str(EX / "tm.fasta"))
+    charger(f, "A", "tm.fasta")
     outils = f.ouvrir_analyse("hydropathie")
     outils.resize(820, 560)
     cliquer(outils.onglets.currentWidget(), "Tracer")
