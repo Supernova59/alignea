@@ -138,17 +138,52 @@ def verifier(fenetre, rapport):
             trio.close()
     etape("régions communes A/B/C", regions)
 
+    def liste():
+        """Fichier lu en arrière-plan, jamais de choix silencieux, choix, retrait, grande liste."""
+        from PySide6.QtWidgets import QApplication
+        from core.liste import Entree
+
+        def lire(chemin, role):
+            fenetre.charger_chemin(role, str(chemin))
+            while fenetre.imports.tache is not None:
+                if not fenetre.imports.tache.wait(60_000):
+                    raise RuntimeError("lecture trop longue")
+                QApplication.processEvents()
+        fenetre.definir_role("C", None)
+        lire(exemples, "C")
+        if fenetre.seqs["C"] is not None:
+            raise RuntimeError("une séquence a été choisie sans l'utilisateur")
+        panneau = fenetre.panneau
+        choisie = panneau.selection()
+        panneau.utiliser("C")
+        if len(choisie) != 1 or fenetre.liste.roles["C"] is not choisie[0]:
+            raise RuntimeError("choix de C depuis la liste")
+        avant = len(fenetre.liste)
+        ajoutees = fenetre.ajouter_sequences([Entree(f"s{i}", "ACGT" * 5) for i in range(10_000)]).nouvelles
+        panneau.recherche.setText("s9999")
+        if panneau.filtre.rowCount() != 1:
+            raise RuntimeError("recherche par nom")
+        panneau.recherche.clear()
+        fenetre.retirer_sequences([*ajoutees, choisie[0]])
+        if len(fenetre.liste) != avant - 1 or fenetre.seqs["C"] is not None:
+            raise RuntimeError("retrait")
+        return f"{exemples.name} : {len(sequences)} séquences, choix, recherche et retrait parmi 10 000"
+    etape("liste des séquences", liste)
+
     def session_et_rapport():
         from core import session
         from core.pd import Probleme
         page = fenetre._cours.page_pd
         page.definir_probleme(Probleme("ACGT", "AGT", "semi-global"))
+        noms = [e.nom for e in fenetre.liste.entrees]
         chemin = Path(tempfile.gettempdir()) / "alignea-verification.json"
         chemin.write_text(session.vers_json(*fenetre._etat_session()), encoding="utf-8")
         try:
             page.definir_sequences("A", "A")
             if not fenetre.charger_session(str(chemin)) or page.probleme.a != "ACGT":
                 raise RuntimeError("problème non retrouvé dans la session")
+            if not noms or [e.nom for e in fenetre.liste.entrees] != noms:
+                raise RuntimeError("liste non retrouvée dans la session")
         finally:
             chemin.unlink()
         html = page.rapport()

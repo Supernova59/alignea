@@ -44,4 +44,10 @@ SCENARIOS = [
      "params": BAREME_DEFAUT, "mode": "global", "action": "dotplot", "fenetre": 3, "rc": True,
      "attendu": "La case « B en complément inverse » est cochée : la diagonale principale est "
                 "continue (13 cases). Sans la case, elle disparaît."},
+    {"titre": "8. Liste : plusieurs séquences, à toi de choisir",
+     "liste": [("trx_hp", TRX_HP), ("trx_sa", TRX_SA), ("m1", "AAGTCATTCGCACATCG"), ("m2", "AACACATCG"),
+               ("m1", "AAGTCATTCGCACATCC")],
+     "params": BAREME_TP, "mode": "semi-global", "action": "choisir",
+     "attendu": "La liste de gauche reçoit m1 et m1_2 (même nom, séquence différente) ; A et B restent vides. "
+                "Choisis m1, touche A, puis m2, touche B, et clique sur Aligner : score 31.5, comme au scénario 1."},
 ]
