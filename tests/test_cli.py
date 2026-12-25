@@ -188,3 +188,40 @@ def test_orf_proteine_non_tronquee(tmp_path, capsys, fichier, minimum):
     assert lignes
     for longueur_aa, proteine in lignes:
         assert len(proteine) == longueur_aa and proteine.startswith("M")
+
+
+# ------------------------------------------------ fichiers de plusieurs séquences
+def test_align_avertit_et_permet_de_choisir(tmp_path, capsys):
+    a = _fasta(tmp_path, "a.fa", ("x", "ACGTACGT"), ("y", "GGGG"), ("x", "TTTT"))
+    b = _fasta(tmp_path, "b.fa", ("z", "GGGG"))
+    assert main(["align", a, b]) == 0
+    sortie = capsys.readouterr()
+    assert sortie.out.startswith("x vs z") and "avertissement" not in sortie.out
+    assert "seule x est utilisée" in sortie.err and "--nom-a NOM" in sortie.err and "x, y, x_2" in sortie.err
+    assert "b.fa" not in sortie.err                                 # une seule séquence : rien à dire
+    assert main(["align", a, b, "--nom-a", "y"]) == 0
+    sortie = capsys.readouterr()
+    assert sortie.out.startswith("y vs z") and "score : 4" in sortie.out and "seule" not in sortie.err
+    assert main(["align", a, a, "--nom-a", "x_2", "--nom-b", "x"]) == 0
+    assert capsys.readouterr().out.startswith("x_2 vs x")
+
+
+def test_align_nom_inconnu(tmp_path, capsys):
+    a = _fasta(tmp_path, "a.fa", *((f"s{i}", "ACGT" * (i + 1)) for i in range(30)))
+    assert main(["align", a, a, "--nom-a", "absent"]) == 1
+    erreur = capsys.readouterr().err
+    assert "aucune séquence nommée absent" in erreur and "s0, s1" in erreur and "(30 en tout)" in erreur
+
+
+def test_align_sequence_ignoree(tmp_path, capsys):
+    a = _fasta(tmp_path, "a.fa", ("vide", ""), ("x", "ACGT"))
+    assert main(["align", a, a, "--nom-b", "x"]) == 0
+    sortie = capsys.readouterr()
+    assert sortie.out.startswith("x vs x") and "vide ignorée (séquence vide)" in sortie.err
+
+
+def test_les_autres_commandes_traitent_toutes_les_sequences(tmp_path, capsys):
+    a = _fasta(tmp_path, "a.fa", ("x", "ACGTACGT"), ("y", "GGACGG"))
+    assert main(["motif", a, "A-C-G"]) == 0
+    sortie = capsys.readouterr()
+    assert "x : 2 occurrence(s)" in sortie.out and "y : 1 occurrence(s)" in sortie.out and not sortie.err

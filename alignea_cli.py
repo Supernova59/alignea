@@ -11,6 +11,7 @@ from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
 from core.fastq import contenu_gc, lire_fastq, nettoyer, statistiques_assemblage, vers_fastq
 from core.genbank import lire_sequences
+from core.liste import ListeSequences, lire_fichier
 from core.motifs import chercher_motif
 from core.stats import evalue, pvalue, score_en_bits
 
@@ -23,12 +24,39 @@ def _sequences(chemin):
     return [(ident, seq.upper()) for ident, seq in seqs]
 
 
+def _choisir(chemin, nom, option):
+    """(id, séquence) à aligner : celle qui porte ce nom, sinon la première, avec un avertissement (sortie
+    d'erreur) si le fichier en contient d'autres. Mêmes noms que dans l'application : si « x » est répété
+    avec une séquence différente, la seconde s'appelle x_2 (core/liste.py)."""
+    lecture = lire_fichier(chemin)
+    if lecture.erreur:
+        raise ValueError(f"{chemin} : {lecture.erreur}")
+
+    def avertir(texte):
+        print(f"avertissement : {chemin} : {texte}", file=sys.stderr)
+    for ident, raison in lecture.refusees:
+        avertir(f"{ident} ignorée ({raison})")
+    liste = ListeSequences()
+    renommees = liste.ajouter(lecture.entrees).renommees
+    for e in renommees:
+        avertir(f"plusieurs séquences différentes s'appellent {e.nom_lu} ; l'une d'elles devient {e.nom}")
+    noms = [e.nom for e in liste.entrees]
+    disponibles = ", ".join(noms[:10]) + (f"… ({len(noms)} en tout)" if len(noms) > 10 else "")
+    entree = liste.trouver(nom) if nom is not None else liste.entrees[0]
+    if entree is None:
+        raise ValueError(f"{chemin} : aucune séquence nommée {nom} ; noms disponibles : {disponibles}")
+    if nom is None and len(noms) + len(lecture.refusees) > 1:
+        avertir(f"{len(noms)} séquence(s) utilisable(s), seule {entree.nom} est utilisée ; "
+                f"{option} NOM pour choisir parmi : {disponibles}")
+    return entree.nom, entree.sequence.upper()
+
+
 # ---------------------------------------------------------------- align
 MODES = {"global": "global", "local": "local", "semi": "semi-global", "semi-global": "semi-global"}
 
 
 def cmd_align(args):
-    (id_a, a), (id_b, b) = _sequences(args.a)[0], _sequences(args.b)[0]
+    (id_a, a), (id_b, b) = _choisir(args.a, args.nom_a, "--nom-a"), _choisir(args.b, args.nom_b, "--nom-b")
     if args.matrice:
         params = {"matrice": args.matrice, "ouverture": args.ouverture, "extension": args.extension}
         bareme = f"{args.matrice}, gap {args.ouverture}/{args.extension}"
@@ -44,9 +72,12 @@ def cmd_align(args):
 
 
 def _parser_align(sous):
-    p = sous.add_parser("align", help="aligner deux séquences (1re entrée de chaque fichier)")
+    p = sous.add_parser("align", help="aligner deux séquences")
     p.add_argument("a", help="fichier de la séquence A")
     p.add_argument("b", help="fichier de la séquence B")
+    for x in "ab":
+        p.add_argument(f"--nom-{x}", metavar="NOM", help=f"séquence à prendre dans le fichier {x.upper()} s'il en "
+                                                         "contient plusieurs (défaut : la première)")
     p.add_argument("--mode", choices=sorted(MODES), default="global")
     p.add_argument("--matrice", help="ex. BLOSUM62 (défaut : BLOSUM62 pour les protéines, "
                                      "match 1 / mismatch -1 pour l'ADN)")
