@@ -48,6 +48,7 @@ ACCUEIL = ("Choisis une séquence A et une séquence B, puis lance un dotplot ou
 
 
 HAUTEUR_COTE_A_COTE = 300       # au-dessous, dotplot et alignement côte à côte plutôt que l'un sur l'autre
+FENETRE_BASSE = 640             # au-dessous (portable), les réglages se resserrent quand un résultat est affiché
 MARGES_CADRE = 9, 0, 9, 0       # la feuille de style en ajoute : la hauteur va aux résultats
 LARGEUR_ALIGNEMENT = 520        # 60 caractères : côte à côte aussi quand un dotplot carré laisse cette place
 
@@ -75,6 +76,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.dernier = None
         self.agrandi = None         # "dotplot" ou "alignement" s'il occupe toute la fenêtre
         self._annuler_dot = None    # Event du dotplot en cours de calcul
+        self._serre = False
+        self._rangee_charger, self._espaces = [], []
 
         centre = QWidget()
         layout = QVBoxLayout(centre)
@@ -101,6 +104,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         reglages.addWidget(self._cadre_dotplot())
         reglages.addWidget(self._cadre_alignement(), 1)
         haut.addLayout(reglages)
+
+        self._espaces = [(cadre, cadre.layout().verticalSpacing()) for cadre in self.commandes.findChildren(QGroupBox)]
 
         self._creer_menus()
 
@@ -181,6 +186,26 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.separateur.setOrientation(sens)
         self._partager()
 
+    def _resserrer_reglages(self):
+        """Fenêtre basse avec un résultat : réglages plus serrés, et sans la rangée « Charger FASTA », qui double le menu
+        Fichier et la liste. Le dotplot garde ainsi de la place, même avec une police haute."""
+        serre = self.height() < FENETRE_BASSE and (self.contexte_dot is not None or self.dernier is not None)
+        if serre == self._serre:
+            return
+        self._serre = serre
+        for w in self._rangee_charger:
+            w.setVisible(not serre)
+        for cadre, espace in self._espaces:
+            cadre.layout().setVerticalSpacing(2 if serre else espace)
+            cadre.setProperty("serre", serre)           # marge intérieure : voir gui/theme.py
+            cadre.style().unpolish(cadre)
+            cadre.style().polish(cadre)
+            QApplication.sendEvent(cadre, QEvent(QEvent.StyleChange))       # sinon l'ancienne marge reste
+
+    def resizeEvent(self, evenement):
+        super().resizeEvent(evenement)
+        self._resserrer_reglages()
+
     def _partage_vertical(self):
         """Dotplot au-dessus de l'alignement, tous deux visibles ?"""
         return self.separateur.orientation() == Qt.Vertical and not self.dot.isHidden() and not self.sortie.isHidden()
@@ -202,6 +227,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         if self._partage_vertical() and self.zone.currentIndex() == 1:
             self._tailles_normales = self.separateur.sizes()
         self.commandes.setVisible(self.agrandi is None)
+        self._resserrer_reglages()
         self.dot.setVisible(self.agrandi != "alignement" and dotplot)
         self.sortie.setVisible(self.agrandi != "dotplot" and (alignement or not dotplot))
         self.dot.b_agrandir.setText("Réduire" if self.agrandi else "Agrandir")
@@ -269,6 +295,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             self.labels[cle].setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             grille.addWidget(bouton, 0, 3 * rang)
             grille.addWidget(self.labels[cle], 0, 3 * rang + 1, 1, 2)
+            self._rangee_charger += [bouton, self.labels[cle]]
 
         self.accession = QLineEdit()
         self.accession.setPlaceholderText("accession NCBI (ex. NM_000546)")

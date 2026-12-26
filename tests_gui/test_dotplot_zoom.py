@@ -3,7 +3,7 @@ import matplotlib.image
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtGui import QFontMetrics, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -256,17 +256,35 @@ def test_seul_le_dotplot_prend_toute_la_place(app, fenetre, grand, attendre):
     assert fenetre.commandes.isVisible() and fenetre.dot.b_agrandir.text() == "Agrandir"
 
 
-def test_ecran_de_portable(app, fenetre, grand):
+@pytest.fixture(params=[0, 17, 21], ids=["police par défaut", "ligne de 17 px", "ligne de 21 px"])
+def police(app, request):
+    """Hauteur de ligne imposée : 14 px avec DejaVu 9 points, jusqu'à 21 avec d'autres polices ou tailles."""
+    avant, police = app.font(), app.font()
+    while QFontMetrics(police).height() < request.param:
+        police.setPointSizeF(police.pointSizeF() + 0.25)
+    app.setFont(police)
+    yield
+    app.setFont(avant)
+
+
+def test_ecran_de_portable(app, police, fenetre, grand):
     c = grand
-    fenetre.resize(1093, 534)
-    app.processEvents()
-    assert (fenetre.width(), fenetre.height()) == (1093, 534) and c.height() >= 230
+    assert fenetre.labels["A"].isVisible()
+    for _ in range(2):          # une grande fenêtre a un minimum plus haut : le second essai atteint la taille demandée
+        fenetre.resize(1093, 534)
+        app.processEvents()
+    assert not fenetre.labels["A"].isVisible() and "a (800 pb)" in fenetre.etat_seqs.text()
+    assert fenetre.height() == 534 and c.height() >= 230
     c.choisir(350, 550)
     app.processEvents()
     assert fenetre.height() == 534 and c.height() >= 230 and fenetre.dot.texte.isVisible()
     fenetre.actions["agrandir"].trigger()
     app.processEvents()
     assert fenetre.height() == 534 and c.height() >= 330 and fenetre.dot.texte.isVisible()
+    fenetre.resize(1180, 820)                                       # grande fenêtre : réglages comme avant
+    fenetre.actions["retablir"].trigger()
+    app.processEvents()
+    assert fenetre.labels["A"].isVisible()
 
 
 # ------------------------------------------------ calcul long, refus, export

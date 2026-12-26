@@ -98,6 +98,10 @@
   l'axe. Le survol écrit la lettre d'origine et son complément.
 - **Place** : un résultat seul prend toute la zone ; à deux, 75 % pour le dotplot, ou côte à côte si la fenêtre est large ou
   basse. L'ancien partage enregistré est ignoré, sinon le dotplot resterait petit après la mise à jour.
+- **Fenêtre basse** (moins de 640 px de haut) : dès qu'un résultat est affiché, les réglages se resserrent et la rangée
+  « Charger FASTA » s'efface ; le menu Fichier, la liste et la barre d'état la remplacent. À 1093 × 534, le dotplot passe de
+  240 à 296 px, et de 171 à 234 px avec des lignes de texte 50 % plus hautes. Le test impose trois hauteurs de ligne, pour
+  ne plus dépendre des polices installées.
 - **Agrandir le résultat** : le dotplot d'abord ; une seconde fois, l'alignement, que cette commande agrandissait avant.
 - **Extraction** : bornes saisies dans des champs de texte, car une case numérique corrigerait en silence. Les positions sont
   toujours celles de la séquence d'origine, début ≤ fin, même pour le complément inverse (`_rc`). Une région présente

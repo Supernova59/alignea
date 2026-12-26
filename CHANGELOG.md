@@ -20,6 +20,8 @@ versions : [SemVer](https://semver.org/lang/fr/).
 - Dotplot jusqu'à 400 millions de cases (20 000 × 20 000) au lieu de 25 millions, avec bien moins de mémoire.
 - Le dotplot occupe plus de place : toute la zone s'il est seul, les trois quarts avec un alignement, ou côte à côte
   si la fenêtre est large. La taille choisie dans une version précédente est oubliée une fois.
+- Sur un écran de portable, les réglages se resserrent quand un résultat est affiché ; la rangée « Charger FASTA »
+  s'efface alors (menu Fichier ou liste).
 - « Agrandir le résultat » montre le dotplot en grand, sans les réglages ; une seconde fois, l'alignement.
 - Avec « B en complément inverse », l'axe de B montre les positions de la séquence d'origine.
 
