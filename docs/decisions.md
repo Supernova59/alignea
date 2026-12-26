@@ -71,3 +71,40 @@
 - **Vocabulaire** : aucun terme scolaire dans ce que voit l'utilisateur (`tests/test_vocabulaire.py` le vérifie). Les tests
   gardent les valeurs du cours. Les fichiers de session gardent la clé `cours`, nom interne d'une fenêtre depuis la
   v0.1.2 : la changer empêcherait de rouvrir cette fenêtre d'une version à l'autre.
+
+## v0.4
+- **Dotplot, calcul** : ligne par ligne, le compte d'une fenêtre se déduit de celui de la fenêtre précédente sur la même
+  diagonale ; un bit par case. Même résultat que la v0.3 sur 6 000 tirages (l'ancien calcul est recopié dans les tests).
+  Mesuré (Linux, séquences au hasard, fenêtre 8) :
+
+  | Lettres | Calcul | Résultat gardé | Mémoire en plus, au maximum | v0.3 |
+  |---|---|---|---|---|
+  | 5 000 × 5 000 | 0,02 s | 3 Mo | 11 Mo | 0,05 s, 95 Mo |
+  | 20 000 × 20 000 | 0,14 s | 50 Mo | 81 Mo | refusé |
+
+  À 20 000 lettres, plus long blocage de la fenêtre pendant le calcul : 0,03 s ; un cran de zoom sur la vue entière,
+  dessin compris : 0,05 s. NumPy libère le verrou de Python : un thread suffit, sans autre processus.
+- **Limite** : 400 millions de cases, quelle que soit la forme. Un calcul de moins de 0,3 s ne montre pas « Annuler », pour ne
+  rien faire clignoter.
+- **Même échelle sur les deux axes** : la vue n'a qu'une échelle. Zoomer sur une zone allongée montre donc aussi
+  ce qui l'entoure. Une case ne dépasse pas 40 pixels.
+- **Une case est le début d'une fenêtre** : le trait rouge va de la première à la dernière case, et les positions écrites
+  vont jusqu'à la dernière lettre de la dernière fenêtre.
+- **Diagonale choisie** : la plus longue à moins de 8 pixels du clic. Une interruption est enjambée si moins d'une fenêtre de
+  lettres reste à découvert, ou si elle fait moins de 2 pixels à ce zoom : ce qui paraît d'un seul trait est choisi en
+  entier. Les bornes peuvent donc changer avec le zoom ; le % d'identité affiché dit ce qu'il en est. L'alignement montré
+  est celui de la diagonale, sans gap.
+- **Complément inverse** : l'axe, le survol et l'extraction donnent les positions de B d'origine, décroissantes le long de
+  l'axe. Le survol écrit la lettre d'origine et son complément.
+- **Place** : un résultat seul prend toute la zone ; à deux, 75 % pour le dotplot, ou côte à côte si la fenêtre est large ou
+  basse. L'ancien partage enregistré est ignoré, sinon le dotplot resterait petit après la mise à jour.
+- **Agrandir le résultat** : le dotplot d'abord ; une seconde fois, l'alignement, que cette commande agrandissait avant.
+- **Extraction** : bornes saisies dans des champs de texte, car une case numérique corrigerait en silence. Les positions sont
+  toujours celles de la séquence d'origine, début ≤ fin, même pour le complément inverse (`_rc`). Une région présente
+  plusieurs fois propose sa première position et rappelle les autres.
+- **Type d'un morceau** : il est deviné d'après les lettres. Un morceau de protéine qui n'a que A, C, G, T, U ou N
+  passerait pour de l'ADN : l'aperçu prévient.
+- **Comparaison A/B/C** : ses dotplots utilisent le nouveau calcul mais restent fixes ; seul celui de la fenêtre principale
+  se zoome.
+- **Tests modifiés** : `test_disposition.py` attendait 60/40 (75/25 demandé) et `test_limites.py` qu'on ne conseille pas un dotplot
+  de 9 000 × 9 000, refusé jusqu'ici et accepté maintenant.

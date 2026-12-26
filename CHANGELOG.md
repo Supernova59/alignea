@@ -5,6 +5,24 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+- Dotplot : zoom à la molette sur le pointeur, déplacement, zoom sur une zone, retour à la vue entière ; positions et
+  lettres au survol. Tout se fait aussi au clavier.
+- Dotplot : un clic sur une diagonale la met en évidence, avec ses positions en A et en B et son alignement. Les deux
+  morceaux s'extraient vers la liste.
+- Extraire un morceau d'une séquence (début, fin, complément inverse), avec un aperçu : depuis la liste, une diagonale, une
+  région commune, un ORF, ou le message qui refuse des séquences trop longues.
+- Ligne de commande : `extraire`, sortie en FASTA.
+- Export du dotplot : vue entière ou zone affichée.
+- Le calcul d'un dotplot peut être annulé.
+
+### Modifié
+- Dotplot jusqu'à 400 millions de cases (20 000 × 20 000) au lieu de 25 millions, avec bien moins de mémoire.
+- Le dotplot occupe plus de place : toute la zone s'il est seul, les trois quarts avec un alignement, ou côte à côte
+  si la fenêtre est large. La taille choisie dans une version précédente est oubliée une fois.
+- « Agrandir le résultat » montre le dotplot en grand, sans les réglages ; une seconde fois, l'alignement.
+- Avec « B en complément inverse », l'axe de B montre les positions de la séquence d'origine.
+
 ## [0.3.0] - 2026-12-25
 
 ### Ajouté
