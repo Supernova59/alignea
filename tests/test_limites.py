@@ -21,8 +21,14 @@ def test_evaluer(a, b, attendu):
 def test_messages_proposent_une_issue():
     for texte in (evaluer(4000, 4000)[1], evaluer(20_000, 20_000)[1]):
         assert "local" in texte and "dotplot" in texte
-    # entre la limite du dotplot et le refus : ne pas conseiller un dotplot qui serait refusé
-    assert "dotplot" not in evaluer(9000, 9000)[1]
+    # le dotplot conseillé n'est jamais refusé : depuis la v0.4, sa limite dépasse celle de l'alignement
+    assert "dotplot" in evaluer(9000, 9000)[1] and limites.CELLULES_DOTPLOT > limites.CELLULES_REFUS
+
+
+def test_refus_du_dotplot():
+    assert limites.CELLULES_DOTPLOT == 20_000 * 20_000
+    texte = limites.refus_dotplot(30_000, 20_000)
+    assert "30000 × 20000" in texte and "20 000 × 20 000" in texte and "Extrais une région" in texte
 
 
 def test_pire_paire():

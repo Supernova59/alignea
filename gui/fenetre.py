@@ -1,4 +1,5 @@
 import os
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
@@ -7,13 +8,12 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, Q
                                QFormLayout, QGroupBox, QPushButton, QLabel, QFileDialog,
                                QMessageBox, QSizePolicy, QSpinBox, QComboBox, QLineEdit, QDoubleSpinBox,
                                QTextEdit, QCheckBox, QStackedWidget, QApplication, QSplitter)
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 
-from core.dotplot import dotplot, tracer_dotplot
+from core.dotplot import calculer
 from core.alignement import aligner_complet, type_sequence
 from core.chemins import icone_application
-from core.limites import CELLULES_DOTPLOT
+from core.extraction import Demande
+from core.limites import CELLULES_DOTPLOT, refus_dotplot
 from core.processus import executer
 from core.liste import ROLES
 from core.version import NOM
@@ -33,6 +33,8 @@ from gui.reglages import memoriser_geometrie, restaurer_geometrie, reglages as p
 from gui.depot import repartir
 from gui.dialogues import message, montrer_onglet, taille_acceptee
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
+from gui.dotplot import PanneauDotplot, ResultatDotplot
+from gui.extraction import ouvrir_extraction, refuser_taille
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.perimes import AvertissementPerime
 from gui.theme import CHOIX, appliquer_theme, police_mono
@@ -46,17 +48,8 @@ ACCUEIL = ("Choisis une séquence A et une séquence B, puis lance un dotplot ou
 
 
 HAUTEUR_COTE_A_COTE = 300       # au-dessous, dotplot et alignement côte à côte plutôt que l'un sur l'autre
-COTE_A_COTE = [400, 600]        # l'alignement a besoin de 60 caractères de large
-
-
-class CanvasExact(FigureCanvasQTAgg):
-    """matplotlib perd un pixel d'arrondi pour certaines tailles (803 / 100 × 100 < 803), et affiche alors
-    une ligne de pixels quelconques au bord."""
-
-    def resizeEvent(self, evenement):
-        super().resizeEvent(evenement)
-        taille, dpi = evenement.size() * self.device_pixel_ratio, self.figure.dpi
-        self.figure.set_size_inches((taille.width() + 0.1) / dpi, (taille.height() + 0.1) / dpi, forward=False)
+MARGES_CADRE = 9, 0, 9, 0       # la feuille de style en ajoute : la hauteur va aux résultats
+LARGEUR_ALIGNEMENT = 520        # 60 caractères : côte à côte aussi quand un dotplot carré laisse cette place
 
 
 class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, OutilsMixin, ExportMixin,
@@ -79,6 +72,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.labels = {}
         self.analyse = None         # dernier alignement affiché (voir core.rapport)
         self.contexte_dot = None    # séquences et réglages du dotplot affiché
+        self.dernier = None
+        self.agrandi = None         # "dotplot" ou "alignement" s'il occupe toute la fenêtre
+        self._annuler_dot = None    # Event du dotplot en cours de calcul
 
         centre = QWidget()
         layout = QVBoxLayout(centre)
@@ -96,11 +92,15 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         rangee.addWidget(self.b_deplier, 0, Qt.AlignTop)
         rangee.addWidget(self.partage, 1)
 
-        layout.addWidget(self._cadre_sequences())
+        self.commandes = QWidget()          # masquées quand un résultat est agrandi
+        haut = QVBoxLayout(self.commandes)
+        haut.setContentsMargins(0, 0, 0, 0)
+        haut.addWidget(self._cadre_sequences())
+        layout.addWidget(self.commandes)
         reglages = QHBoxLayout()
         reglages.addWidget(self._cadre_dotplot())
         reglages.addWidget(self._cadre_alignement(), 1)
-        layout.addLayout(reglages)
+        haut.addLayout(reglages)
 
         self._creer_menus()
 
@@ -116,10 +116,11 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.separateur = QSplitter(Qt.Vertical)
         self.separateur.setChildrenCollapsible(False)
         self.separateur.setHandleWidth(8)
-        self.figure = Figure(figsize=(5, 5), layout="tight")   # recalculé à chaque redimensionnement
-        self.canvas = CanvasExact(self.figure)
-        self.canvas.setMinimumHeight(100)
-        self.separateur.addWidget(self.canvas)
+        self.dot = PanneauDotplot(self)
+        self.figure, self.canvas = self.dot.figure, self.dot.canvas
+        self.dot.agrandir_demande.connect(self._agrandir_dotplot)
+        self.canvas.sortir.connect(self._quitter_agrandi)
+        self.separateur.addWidget(self.dot)
 
         self.sortie = QTextEdit()
         self.sortie.setReadOnly(True)
@@ -160,7 +161,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
             place = self.screen().availableGeometry()
             self.resize(min(1180, place.width() - 20), min(820, place.height() - 50))
         try:
-            tailles = lire_tailles(parametres().value("fenetre/separateur"))
+            tailles = lire_tailles(parametres().value("fenetre/partage_resultats"))
         except Exception:
             tailles = None
         self._tailles_normales = tailles or tailles_initiales(1000)
@@ -169,14 +170,44 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.zone.installEventFilter(self)
 
     def _orienter_resultats(self):
-        """Écran bas (portable) : dotplot à gauche de l'alignement, sinon il serait minuscule."""
-        sens = Qt.Horizontal if self.zone.height() < HAUTEUR_COTE_A_COTE else Qt.Vertical
+        """Écran bas (portable) ou fenêtre large : dotplot à gauche de l'alignement, il y est plus grand."""
+        largeur, hauteur = self.zone.width(), self.zone.height()
+        cote = hauteur < HAUTEUR_COTE_A_COTE or largeur >= hauteur + LARGEUR_ALIGNEMENT
+        sens = Qt.Horizontal if cote else Qt.Vertical
         if sens == self.separateur.orientation():
             return
-        if sens == Qt.Horizontal and not self.canvas.isHidden():
+        if self._partage_vertical():
             self._tailles_normales = self.separateur.sizes()
         self.separateur.setOrientation(sens)
-        self.separateur.setSizes(self._tailles_normales if sens == Qt.Vertical else COTE_A_COTE)
+        self._partager()
+
+    def _partage_vertical(self):
+        """Dotplot au-dessus de l'alignement, tous deux visibles ?"""
+        return self.separateur.orientation() == Qt.Vertical and not self.dot.isHidden() and not self.sortie.isHidden()
+
+    def _partager(self):
+        if self.separateur.orientation() == Qt.Vertical:
+            self.separateur.setSizes(self._tailles_normales)
+            return
+        largeur = max(self.zone.width(), 1)
+        dot = min(max(340, min(self.zone.height() + 40, largeur - LARGEUR_ALIGNEMENT)), largeur - 100)
+        self.separateur.setSizes([dot, largeur - dot])
+
+    def _montrer_resultats(self):
+        """Un résultat seul prend toute la place ; à deux, ils se la partagent."""
+        dotplot, alignement = self.contexte_dot is not None, self.dernier is not None
+        if not {"dotplot": dotplot, "alignement": alignement}.get(self.agrandi, True):
+            self.agrandi = None
+        avant = self.dot.isHidden() or self.sortie.isHidden()
+        if self._partage_vertical() and self.zone.currentIndex() == 1:
+            self._tailles_normales = self.separateur.sizes()
+        self.commandes.setVisible(self.agrandi is None)
+        self.dot.setVisible(self.agrandi != "alignement" and dotplot)
+        self.sortie.setVisible(self.agrandi != "dotplot" and (alignement or not dotplot))
+        self.dot.b_agrandir.setText("Réduire" if self.agrandi else "Agrandir")
+        self.zone.setCurrentIndex(1 if dotplot or alignement else 0)
+        if avant and not self.dot.isHidden() and not self.sortie.isHidden():
+            self._partager()
 
     def eventFilter(self, objet, evenement):
         if objet is self.zone and evenement.type() == QEvent.Resize:
@@ -186,32 +217,49 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def _memoriser_disposition(self):
         memoriser_geometrie(self, "fenetre")
         self._memoriser_liste()
-        normale = not self.canvas.isHidden() and self.separateur.orientation() == Qt.Vertical
-        tailles = self.separateur.sizes() if normale else self._tailles_normales
+        tailles = self.separateur.sizes() if self._partage_vertical() else self._tailles_normales
         if lire_tailles(tailles):
             try:
-                parametres().setValue("fenetre/separateur", ecrire_tailles(tailles))
+                parametres().setValue("fenetre/partage_resultats", ecrire_tailles(tailles))
             except Exception:
                 pass
 
     def agrandir_resultat(self):
-        """Le texte du résultat occupe toute la zone centrale (dotplot masqué)."""
-        if not self.canvas.isHidden():
-            if self.separateur.orientation() == Qt.Vertical:
-                self._tailles_normales = self.separateur.sizes()
-            self.canvas.hide()
-        self.zone.setCurrentIndex(1)
+        """Le dotplot occupe toute la fenêtre (réglages et alignement masqués) ; une seconde fois : l'alignement."""
+        choix = [nom for nom, la in (("dotplot", self.contexte_dot), ("alignement", self.dernier)) if la]
+        if not choix:
+            return
+        self.agrandi = choix[(choix.index(self.agrandi) + 1) % len(choix)] if self.agrandi in choix else choix[0]
+        self._montrer_resultats()
+        if self.agrandi == "dotplot":
+            self.canvas.setFocus()
+        self.statusBar().showMessage("Ctrl+0 : rétablir la disposition." + (
+            f" Ctrl+Maj+R : agrandir {'l’alignement' if self.agrandi == 'dotplot' else 'le dotplot'}."
+            if len(choix) > 1 else ""), 8000)
+
+    def _agrandir_dotplot(self):
+        """Bouton du dotplot : agrandir, puis revenir."""
+        if self.agrandi:
+            self._quitter_agrandi()
+        else:
+            self.agrandir_resultat()
+
+    def _quitter_agrandi(self):
+        if self.agrandi:
+            self.agrandi = None
+            self._montrer_resultats()
 
     def retablir_disposition(self):
-        """Dotplot réaffiché, partage 60/40."""
-        self.canvas.show()
+        """Réglages, dotplot et alignement réaffichés, avec leur partage d'origine."""
+        self.agrandi = None
+        self._montrer_resultats()
         self._tailles_normales = tailles_initiales(1000)
-        vertical = self.separateur.orientation() == Qt.Vertical
-        self.separateur.setSizes(self._tailles_normales if vertical else COTE_A_COTE)
+        self._partager()
 
     def _cadre_sequences(self):
         cadre = QGroupBox("Séquences")
         grille = QGridLayout(cadre)
+        grille.setContentsMargins(*MARGES_CADRE)
         # deux rangées seulement : la fenêtre doit tenir sur un écran de portable
         for rang, cle in enumerate(("A", "B")):
             bouton = QPushButton(f"Charger FASTA {cle}…")
@@ -246,6 +294,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def _cadre_dotplot(self):
         cadre = QGroupBox("Dotplot")
         forme = QFormLayout(cadre)
+        forme.setContentsMargins(*MARGES_CADRE)
         self.spin = QSpinBox()
         self.spin.setRange(1, 200)
         self.spin.setValue(8)
@@ -264,7 +313,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.spin.valueChanged.connect(self._fenetre_changee)
         self.chk_rc = QCheckBox("B en complément inverse")
         self.btn_dot = QPushButton("Dotplot")
-        self.btn_dot.clicked.connect(self.tracer)
+        self.btn_dot.clicked.connect(lambda: self.annuler_dotplot() if self._annuler_dot else self.tracer())
         bas = QHBoxLayout()
         bas.addWidget(self.chk_rc)
         bas.addWidget(self.btn_dot, 1)
@@ -274,6 +323,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
     def _cadre_alignement(self):
         cadre = QGroupBox("Alignement (barème ADN ; protéines : BLOSUM62, gap −10/−1)")
         grille = QGridLayout(cadre)
+        grille.setContentsMargins(*MARGES_CADRE)
         self.mode = QComboBox()
         self.mode.addItems(["global", "semi-global", "local"])
         grille.addWidget(QLabel("Mode :"), 0, 0)
@@ -480,12 +530,12 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         libre = not self._occupe
         attendues = self.imports.roles_attendus()       # A ou B en cours de lecture
         pret = libre and all(self.liste.roles[c] for c in "AB") and not attendues & {"A", "B"}
-        self.btn_dot.setEnabled(pret)
+        self.btn_dot.setEnabled(pret or self.btn_dot.text() == "Annuler")
         self.btn_align.setEnabled(pret)
         self.btn_ncbi.setEnabled(libre and bool(self.accession.text().strip()))
         self.actions["ncbi"].setEnabled(libre)
-        self.actions["export_dotplot"].setEnabled(bool(self.figure.axes))
-        alignement = bool(getattr(self, "dernier", None))
+        self.actions["export_dotplot"].setEnabled(self.contexte_dot is not None)
+        alignement = bool(self.dernier)
         self.actions["agrandir"].setEnabled(self.zone.currentIndex() == 1)
         self.actions["export_texte"].setEnabled(alignement)
         self.actions["export_fasta"].setEnabled(alignement)
@@ -530,14 +580,20 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.tache.echec.connect(self._echec)
         self.tache.start()
 
+    def _dotplot_fini(self):
+        self._annuler_dot = None
+        self.btn_dot.setText("Dotplot")
+
     def _fin(self, resultat):
         self.tache.wait()
+        self._dotplot_fini()
         self.occupe(False)
         self.statut("Analyse de séquences")
         self._apres(resultat)
 
     def _echec(self, message):
         self.tache.wait()
+        self._dotplot_fini()
         self.occupe(False)
         self.statut("Analyse de séquences")
         QMessageBox.warning(self, "Erreur", message)
@@ -553,9 +609,12 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
                 event.ignore()
                 return
             blast.annuler()
+        self.annuler_dotplot()
         if self.tache is not None and self.tache.isRunning():
             self.tache.wait(10000)
         self.imports.attendre()
+        if getattr(self, "_extraction", None) is not None:
+            self._extraction.close()
         for nom in self.FENETRES_OUTILS:
             fenetre_outil = getattr(self, nom, None)
             if fenetre_outil is None:
@@ -567,44 +626,63 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self._memoriser_disposition()
         event.accept()
 
+    def _demandes_ab(self):
+        """A et B, positions à saisir : pour extraire une région quand elles sont trop longues."""
+        return [Demande(*self.seqs[r]) for r in "AB" if self.seqs[r]]
+
+    def extraire_region(self, consigne=""):
+        ouvrir_extraction(self, self._demandes_ab(), consigne=consigne)
+
     def tracer(self):
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
         if len(a) * len(b) > CELLULES_DOTPLOT:
-            QMessageBox.warning(self, "Trop grand",
-                                "Séquences trop longues pour un dotplot complet.")
+            texte = refus_dotplot(len(a), len(b))
+            refuser_taille(self, texte, lambda: self.extraire_region(texte.split("\n")[0]))
             return
-        contexte = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b, "seq_b": b.upper(),
-                    "cles": self._cles()}
-        if self.chk_rc.isChecked():
-            if type_sequence(b) != "nucleotide":
-                QMessageBox.information(self, "Dotplot",
-                                        "Le complément inverse ne s'applique qu'à l'ADN.")
-                return
-            b = complement_inverse(b)
-            id_b = f"{id_b} (compl. inverse)"
-        self.noms_dot = (id_a, id_b)
-        self.k_dot = (self.seuil.value(), self.spin.value())
-        contexte["legende"] = "{} contre {}, stringence {} sur {}".format(id_a, id_b, *self.k_dot)
-        self._contexte_calcul = contexte        # devient contexte_dot une fois affiché
-        self.lancer(f"Dotplot de {id_a} vs {id_b}", dotplot,
-                    self._afficher_dotplot, a, b, self.spin.value(), self.seuil.value())
+        inverse = self.chk_rc.isChecked()
+        if inverse and type_sequence(b) != "nucleotide":
+            QMessageBox.information(self, "Dotplot", "Le complément inverse ne s'applique qu'à l'ADN.")
+            return
+        fenetre, seuil, annuler = self.spin.value(), self.seuil.value(), threading.Event()
+        nom_b = f"{id_b} (compl. inverse)" if inverse else id_b
+        contexte = {"id_a": id_a, "seq_a": a.upper(), "id_b": id_b, "seq_b": b.upper(), "cles": self._cles(),
+                    "legende": f"{id_a} contre {nom_b}, stringence {seuil} sur {fenetre}",
+                    "resume": f"Dernier : dotplot {seuil}/{fenetre} ({id_a} vs {nom_b})"}
 
-    def _afficher_dotplot(self, matrice):
-        if self.canvas.isHidden():          # résultat agrandi : on réaffiche le dotplot
-            self.canvas.show()
-            vertical = self.separateur.orientation() == Qt.Vertical
-            self.separateur.setSizes(self._tailles_normales if vertical else COTE_A_COTE)
-        self.contexte_dot = self._contexte_calcul
-        self.figure.clear()
-        tracer_dotplot(matrice, self.figure.add_subplot(111), *self.noms_dot)
-        self.canvas.draw()
-        self.etat_resultat.setText("Dernier : dotplot {}/{} ({} vs {})".format(*self.k_dot, *self.noms_dot))
-        self.zone.setCurrentIndex(1)
+        def calcul():
+            points = calculer(a, complement_inverse(b) if inverse else b, fenetre, seuil, annuler.is_set)
+            return points and ResultatDotplot(points, (id_a, a), (id_b, b), inverse)
+
+        def apres(resultat):
+            if resultat is None:
+                self.statusBar().showMessage("Dotplot annulé.", 5000)
+            else:
+                self._afficher_dotplot(resultat, contexte)
+        self._annuler_dot = annuler
+        self.lancer(f"Dotplot de {id_a} vs {nom_b}", calcul, apres)
+        QTimer.singleShot(300, lambda: self._proposer_annulation(annuler))      # un calcul bref ne fait rien clignoter
+
+    def _proposer_annulation(self, annuler):
+        if self._annuler_dot is annuler:
+            self.btn_dot.setText("Annuler")
+            self.maj_etat()
+
+    def annuler_dotplot(self):
+        if self._annuler_dot is not None:
+            self._annuler_dot.set()
+
+    def _afficher_dotplot(self, resultat, contexte):
+        self.contexte_dot = contexte
+        if self.agrandi == "alignement":
+            self.agrandi = None
+        self._montrer_resultats()
+        self.dot.afficher(resultat)
+        self.etat_resultat.setText(contexte["resume"])
         self.maj_etat()
 
     def lancer_alignement(self):
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
-        if not taille_acceptee(self, len(a), len(b)):
+        if not taille_acceptee(self, len(a), len(b), self.extraire_region):
             return
         mode = self.mode.currentText()
         self.mode_calcule = mode
@@ -643,7 +721,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         pourcent = f"{100 * ident / len(la):.0f} %" if la else "—"
         self.etat_resultat.setText(f"Dernier : alignement {self.mode_calcule}, "
                                    f"score {score:g}, identité {pourcent}")
-        self.zone.setCurrentIndex(1)
+        if self.agrandi == "dotplot":
+            self.agrandi = None
+        self._montrer_resultats()
         self.maj_etat()
 
     def email_ncbi(self, parent=None):

@@ -8,13 +8,15 @@ from PySide6.QtCore import (QAbstractTableModel, QItemSelectionModel, QModelInde
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu,
                                QMessageBox, QPushButton, QToolButton, QTreeView, QVBoxLayout, QWidget)
 
+from core.extraction import Demande
 from core.liste import ROLES, SANS_NOM, TYPES, Entree, ListeSequences, lire_fichiers
 from gui.dialogues import avertir, message
+from gui.extraction import ouvrir_extraction
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
 
 FILTRE = "Tous (*);;Séquences (*.fasta *.fa *.fna *.faa *.gb *.gbk *.embl)"
-AIDE = "Touches A, B, C : utiliser la ligne choisie. Suppr : la retirer."
+AIDE = "Touches A, B, C : utiliser la ligne choisie. E : en extraire un morceau. Suppr : la retirer."
 VERS_LISTE = "la liste"         # choix « charger en » qui ne touche ni à A, ni à B, ni à C
 LARGEUR, LARGEUR_MIN = 290, 215
 COL_ROLE, COL_NOM, COL_LONGUEUR, COL_TYPE = range(4)
@@ -102,6 +104,7 @@ class ModeleSequences(QAbstractTableModel):
 class VueSequences(QTreeView):
     role_demande = Signal(str)
     retrait_demande = Signal()
+    extraction_demandee = Signal()
     choix = Signal()                # Entrée ou double-clic
 
     def __init__(self):
@@ -120,6 +123,8 @@ class VueSequences(QTreeView):
         lettre = evenement.text().upper()
         if sans and lettre in ROLES and lettre:
             self.role_demande.emit(lettre)
+        elif sans and lettre == "E":
+            self.extraction_demandee.emit()
         elif evenement.key() == Qt.Key_Delete:
             self.retrait_demande.emit()
         elif evenement.key() in (Qt.Key_Return, Qt.Key_Enter):
@@ -173,6 +178,7 @@ class PanneauListe(QWidget):
         self.vue.customContextMenuRequested.connect(self._menu)
         self.vue.role_demande.connect(self.utiliser)
         self.vue.retrait_demande.connect(self.retirer_selection)
+        self.vue.extraction_demandee.connect(self.extraire)
         self.vue.choix.connect(self._choisir)
         self.vue.selectionModel().selectionChanged.connect(lambda *_: self._selection())
         self.modele.modelReset.connect(self._selection)
@@ -192,6 +198,9 @@ class PanneauListe(QWidget):
         self.b_retirer.setToolTip("Retirer de la liste les séquences choisies (touche Suppr)")
         self.b_retirer.clicked.connect(self.retirer_selection)
         bas.addWidget(self.b_retirer)
+        self.b_extraire = QPushButton("Extraire un morceau…")
+        self.b_extraire.setToolTip("Ajouter à la liste une partie de la séquence choisie (touche E)")
+        self.b_extraire.clicked.connect(self.extraire)
         self.note = QLabel(AIDE)
         self.note.setObjectName("note")
         self.note.setWordWrap(True)
@@ -206,6 +215,7 @@ class PanneauListe(QWidget):
         disposition.addWidget(self.recherche)
         disposition.addWidget(self.vue, 1)
         disposition.addLayout(bas)
+        disposition.addWidget(self.b_extraire)
         disposition.addWidget(self.note)
         self.setMinimumWidth(LARGEUR_MIN)
         self._selection()
@@ -216,13 +226,14 @@ class PanneauListe(QWidget):
         lignes = sorted(self.filtre.mapToSource(i).row() for i in self.vue.selectionModel().selectedRows())
         return [self.modele.liste.entrees[i] for i in lignes]
 
-    def choisir(self, entree, focus=False):
-        """Sélectionne une seule entrée et la rend visible."""
+    def choisir(self, entree, focus=False, ajouter=False):
+        """Sélectionne une entrée (seule, ou en plus de la sélection) et la rend visible."""
         source = self.modele.index(self.modele.liste.entrees.index(entree), COL_NOM)
         if not self.filtre.mapFromSource(source).isValid():
             self.recherche.clear()
         index = self.filtre.mapFromSource(source)
-        self.vue.selectionModel().setCurrentIndex(index, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+        self.vue.selectionModel().setCurrentIndex(index, QItemSelectionModel.Rows | (
+            QItemSelectionModel.Select if ajouter else QItemSelectionModel.ClearAndSelect))
         self.vue.scrollTo(index)
         if focus:
             self.vue.setFocus()
@@ -238,6 +249,7 @@ class PanneauListe(QWidget):
         self.titre.setToolTip(f"{pluriel(n, 'choisie')}" if n else "")
         for b in self.b_roles.values():
             b.setEnabled(n == 1)
+        self.b_extraire.setEnabled(n == 1)
         self.b_retirer.setEnabled(n > 0)
         self.selection_changee.emit()
 
@@ -255,6 +267,13 @@ class PanneauListe(QWidget):
             return
         self.fenetre.definir_role(role, choisies[0])
         self.dire(f"{role} : {court(choisies[0].nom)}")
+
+    def extraire(self):
+        choisies = self.selection()
+        if len(choisies) == 1:
+            ouvrir_extraction(self.fenetre, [Demande(*choisies[0].paire)])
+        else:
+            self.dire("Choisis une seule séquence pour en extraire un morceau.")
 
     def _choisir(self):
         """Entrée ou double-clic : le rôle demandé, sinon le premier libre de A et B."""
@@ -298,6 +317,7 @@ class PanneauListe(QWidget):
             for role in self.modele.liste.roles_de(entree):
                 menu.addAction(f"Ne plus utiliser comme {role}", lambda r=role: self.fenetre.definir_role(r, None))
             menu.addSeparator()
+            menu.addAction("Extraire un morceau…", self.extraire)
         menu.addAction("Retirer de la liste", self.retirer_selection)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         menu.popup(self.vue.viewport().mapToGlobal(point))
@@ -406,6 +426,19 @@ class ListeMixin:
         bilan = self.ajouter_sequences([Entree(nom, sequence, origine)])
         self.replier_liste(False)
         self.panneau.choisir(bilan.entrees[0])
+        return bilan
+
+    def ajouter_morceaux(self, entrees):
+        """Ajoute des morceaux extraits et les choisit dans la liste."""
+        bilan = self.ajouter_sequences(entrees)
+        self.replier_liste(False)
+        self.panneau.choisir(bilan.entrees[0])
+        for e in bilan.entrees[1:]:
+            self.panneau.choisir(e, ajouter=True)
+        nouvelles = ", ".join(court(e.nom) for e in bilan.nouvelles)
+        deja = ", ".join(court(e.nom) for e in bilan.entrees if e not in bilan.nouvelles)
+        self.panneau.dire(" ".join(t for t in (nouvelles and f"Ajouté : {nouvelles}.",
+                                               deja and f"Déjà dans la liste : {deja}.") if t))
         return bilan
 
     def retirer_sequences(self, entrees):

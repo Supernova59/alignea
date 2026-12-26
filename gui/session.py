@@ -140,9 +140,8 @@ class SessionMixin:
     def _effacer_resultats(self):
         """Les résultats affichés ne correspondraient plus aux séquences chargées."""
         self.analyse = self.contexte_dot = self.dernier = None
-        self.figure.clear()
-        self.canvas.draw_idle()
+        self.dot.effacer()
         self.sortie.clear()
         self.etat_resultat.setText("aucun résultat")
-        self.zone.setCurrentIndex(0)
+        self._montrer_resultats()
         self.maj_etat()

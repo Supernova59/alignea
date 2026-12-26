@@ -180,6 +180,7 @@ def test_diagonale(fenetre):
 def test_diagonale_interrompue(b, attendu):
     points = calculer("GATTACAGGCT", b, 3)
     assert points.diagonale(0, 0) == attendu
+    assert points.diagonale(0, 0, saut=4) == (1, 11, 1, 11)      # interruption trop petite pour être vue
     if attendu[1] == 4:
         assert points.diagonale(8, 8) == (8, 11, 8, 11)
 

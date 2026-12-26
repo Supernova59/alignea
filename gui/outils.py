@@ -122,7 +122,7 @@ class DialogueOutils(FenetreOutil):
         if ea is None or eb is None:
             return
         (id_a, a), (id_b, b) = ea, eb
-        if not taille_acceptee(self, len(a), len(b)):
+        if not taille_acceptee(self, len(a), len(b), self.fenetre.extraire_region):
             return
         p = {k: v.value() for k, v in self.fenetre.params.items()}
         params, description = choisir_bareme(a.upper(), b.upper(), **p)

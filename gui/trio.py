@@ -8,7 +8,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QVBoxLayout, QWidget)
 
 from core.comparaison import comparer
-from core.dotplot import dotplot, tracer_dotplot
+from core.dotplot import calculer, tracer_dotplot
+from core.extraction import Demande
 from core.limites import CELLULES_DOTPLOT, evaluer, pire_paire
 from core.ncbi import telecharger_fasta
 from core.processus import executer
@@ -17,6 +18,7 @@ from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
                            taille_acceptee, unique)
 from gui.exports import exporter_csv
+from gui.extraction import ouvrir_extraction
 from gui.liste import FILTRE, court
 from gui.perimes import AvertissementPerime
 from gui.regions import PageRegions
@@ -35,7 +37,7 @@ def _calculer(sequences, mode, bareme, fenetre_dot, matrice_auto=False, seuil_do
         a, b = sequences[r["a"]].upper(), sequences[r["b"]].upper()
         if len(a) * len(b) <= CELLULES_DOTPLOT:
             try:
-                matrices[(r["a"], r["b"])] = dotplot(a, b, fenetre=fenetre_dot, seuil=seuil_dot)
+                matrices[(r["a"], r["b"])] = calculer(a, b, fenetre=fenetre_dot, seuil=seuil_dot)
             except ValueError:
                 pass
     return resultats, matrices
@@ -201,7 +203,7 @@ class DialogueTrio(FenetreOutil):
         if evaluer(*longueurs)[0] == "refuser":
             self._regions_seules(longueurs)
             return
-        if not taille_acceptee(self, *longueurs):
+        if not taille_acceptee(self, *longueurs, self._extraire_region):
             return
         bareme = {k: v.value() for k, v in self.fenetre.params.items()}
         self.btn_go.setEnabled(False)
@@ -224,10 +226,19 @@ class DialogueTrio(FenetreOutil):
         texte = QLabel("Séquences trop longues pour être alignées ({} × {} lettres) : ni alignement ni dotplot.\n"
                        "Les régions communes sont dans l'onglet suivant.".format(*longueurs))
         texte.setWordWrap(True)
+        texte.setAlignment(Qt.AlignTop)
+        disposition = QVBoxLayout(texte)        # sous le texte, dans le même onglet
+        disposition.addStretch(1)
+        bouton = QPushButton("Extraire une région…")
+        bouton.clicked.connect(lambda: self._extraire_region())
+        disposition.addWidget(bouton, 0, Qt.AlignLeft)
         self.onglets.addTab(texte, "Résumé")
         self._ajouter_regions()
         self.onglets.setCurrentWidget(self.page_regions)
         self._resultats_affiches()
+
+    def _extraire_region(self, consigne=""):
+        ouvrir_extraction(self.fenetre, [Demande(*s) for s in self.sequences_comparees], self, consigne)
 
     def _ajouter_regions(self):
         self.page_regions = PageRegions(self, *self.sequences_comparees)

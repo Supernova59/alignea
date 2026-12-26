@@ -53,12 +53,13 @@ class Points:
         colonnes = c + pas
         return c, l0, (self.bits[l0 + pas, colonnes >> 3] >> (7 - (colonnes & 7)) & 1).astype(bool)
 
-    def diagonale(self, colonne, ligne):
+    def diagonale(self, colonne, ligne, saut=0):
         """Diagonale qui contient cette case vraie. Une interruption est enjambée si elle laisse moins d'une fenêtre de
-        lettres hors de toute fenêtre retenue : une seule différence ne coupe donc pas la diagonale en deux."""
+        lettres (ou moins de `saut` lettres, s'il est plus grand) hors de toute fenêtre retenue : une seule différence ne
+        coupe donc pas la diagonale en deux."""
         c, l0, cases = self._sur_la_diagonale(colonne, ligne)
         vraies = np.flatnonzero(cases)
-        coupures = np.flatnonzero(np.diff(vraies) >= 2 * self.fenetre)
+        coupures = np.flatnonzero(np.diff(vraies) >= self.fenetre + max(self.fenetre, saut))
         rang = np.searchsorted(vraies, colonne - c)
         morceau = np.searchsorted(coupures, rang)       # nombre de coupures avant cette case
         premiere = vraies[coupures[morceau - 1] + 1] if morceau else vraies[0]
@@ -66,9 +67,9 @@ class Points:
         premiere, fin = int(premiere), int(derniere) + self.fenetre
         return Diagonale(c + premiere + 1, c + fin, l0 + premiere + 1, l0 + fin)
 
-    def chercher(self, colonne, ligne, rayon):
+    def chercher(self, colonne, ligne, rayon, saut=0):
         """La plus longue Diagonale dont une case est à `rayon` cases ou moins de (colonne, ligne) ; None s'il n'y en a
-        pas. Sur une vue d'ensemble, un point isolé voisin ne cache pas une vraie diagonale."""
+        pas. Sur une vue d'ensemble, un point isolé voisin ne cache pas une vraie diagonale. saut : voir diagonale()."""
         c0, c1 = max(0, colonne - rayon), min(self.colonnes, colonne + rayon + 1)
         l0, l1 = max(0, ligne - rayon), min(self.lignes, ligne + rayon + 1)
         if c0 >= c1 or l0 >= l1:
@@ -81,7 +82,7 @@ class Points:
         lignes, colonnes = lignes[ordre], colonnes[ordre]
         # la case la plus proche de chacune des 200 diagonales les plus proches
         _, premieres = np.unique(colonnes - lignes, return_index=True)
-        trouvees = [self.diagonale(int(colonnes[i]), int(lignes[i])) for i in np.sort(premieres)[:200]]
+        trouvees = [self.diagonale(int(colonnes[i]), int(lignes[i]), saut) for i in np.sort(premieres)[:200]]
         return max(trouvees, key=lambda d: d.fin_a - d.debut_a)
 
 

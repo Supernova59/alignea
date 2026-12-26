@@ -11,8 +11,8 @@ def test_module_sans_qt():
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parent.parent)
 
 
-def test_tailles_initiales_60_40():
-    assert tailles_initiales(1000) == [600, 400]
+def test_tailles_initiales():
+    assert tailles_initiales(1000) == [750, 250]         # v0.4 : le dotplot passe de 60 à 75 %
     assert sum(tailles_initiales(777)) == 777
     assert tailles_initiales(0) == [0, 0]
 

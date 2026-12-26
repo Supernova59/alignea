@@ -1,6 +1,6 @@
 """Disposition des zones redimensionnables (tailles d'un QSplitter). Logique pure, sans
 Qt, testée dans tests/test_disposition.py."""
-PROPORTIONS = (60, 40)   # dotplot / résultat, en pourcentage
+PROPORTIONS = (75, 25)   # dotplot / résultat, en pourcentage
 
 
 def tailles_initiales(total, proportions=PROPORTIONS):
