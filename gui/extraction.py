@@ -4,14 +4,15 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QGroupBox, 
                                QMessageBox, QVBoxLayout)
 
 from core.alignement import type_sequence
-from core.extraction import apercu, extraire, lire_position, remarque_type
+from core.extraction import Demande, apercu, extraire, lire_position, remarque_type
+from core.limites import a_raccourcir
 from core.liste import UNITES
 from gui.theme import police_mono
 
 
 class ChampsMorceau(QGroupBox):
     """Début, fin et complément inverse d'un morceau, avec son aperçu. Si plusieurs morceaux sont proposés, une case
-    permet d'en écarter."""
+    permet d'en écarter ; saisir une position la coche."""
     change = Signal()
 
     def __init__(self, demande, plusieurs):
@@ -19,6 +20,7 @@ class ChampsMorceau(QGroupBox):
         super().__init__(court(demande.nom, 50))
         self.setToolTip(demande.nom)
         self.setCheckable(plusieurs)
+        self.setChecked(demande.choisie)
         self.demande = demande
         self.entree, self.erreur = None, ""
         n, nature = len(demande.sequence), type_sequence(demande.sequence)
@@ -36,7 +38,7 @@ class ChampsMorceau(QGroupBox):
             champ.setAccessibleName(f"{texte.strip('&: ')} du morceau de {demande.nom}")
             ligne.addWidget(etiquette)
             ligne.addWidget(champ)
-            champ.textChanged.connect(self.maj)
+            champ.textChanged.connect(self._saisie)
         ligne.addWidget(QLabel(f"(de 1 à {n})"))
         ligne.addStretch(1)
         ligne.addWidget(self.inverse)
@@ -56,11 +58,38 @@ class ChampsMorceau(QGroupBox):
 
     @property
     def retenu(self):
-        return not self.isCheckable() or self.isChecked()
+        """À extraire ? Après un refus, une séquence laissée vide est simplement gardée entière."""
+        if not self.isCheckable():
+            return True
+        vide = not self.debut.text().strip() and not self.fin.text().strip()
+        return self.isChecked() and not (self.demande.role and vide)
+
+    def _degriser(self):
+        """Qt grise les champs avec la case, à la création, à l'affichage et au clic : on doit pouvoir y écrire."""
+        for w in (self.debut, self.fin):
+            w.setEnabled(True)
+
+    def showEvent(self, evenement):
+        super().showEvent(evenement)
+        self._degriser()
+
+    def _saisie(self, texte):
+        if texte.strip() and self.isCheckable() and not self.isChecked():
+            self.setChecked(True)           # met aussi l'aperçu à jour
+        else:
+            self.maj()
 
     def maj(self, *_):
         self.entree, self.erreur = None, ""
         d = self.demande
+        if not self.retenu:
+            self._degriser()
+            self.resume.setText("Gardée entière." if d.role else "Non extraite.")
+            self.lettres.setText("")
+            self.remarque.setText(d.note)
+            self.remarque.setVisible(bool(d.note))
+            self.change.emit()
+            return
         try:
             self.entree = extraire(d.nom, d.sequence, lire_position(self.debut.text(), "début"),
                                    lire_position(self.fin.text(), "la fin"), self.inverse.isChecked())
@@ -103,18 +132,20 @@ class DialogueExtraction(QDialog):
         disposition.addWidget(boutons)
         self._maj()
         self.resize(self.sizeHint().expandedTo(QSize(520, 0)))
-        self.champs[0].debut.setFocus()
-        self.champs[0].debut.selectAll()
+        premier = next((c for c in self.champs if c.demande.choisie), self.champs[0])
+        premier.debut.setFocus()
+        premier.debut.selectAll()
 
     def _maj(self):
         retenus = [c for c in self.champs if c.retenu]
         self.b_ajouter.setEnabled(bool(retenus) and all(c.entree for c in retenus))
 
     def ajouter(self):
-        entrees = [c.entree for c in self.champs if c.retenu]
-        if not entrees or not all(entrees):
+        retenus = [c for c in self.champs if c.retenu]
+        if not retenus or not all(c.entree for c in retenus):
             return
-        self.fenetre.ajouter_morceaux(entrees)
+        self.fenetre.ajouter_morceaux([c.entree for c in retenus],
+                                      [(c.demande, c.entree) for c in retenus if c.demande.role])
         self.accept()
 
 
@@ -133,6 +164,15 @@ def ouvrir_extraction(fenetre, demandes, parent=None, consigne=""):
     dialogue.raise_()
     dialogue.activateWindow()
     return dialogue
+
+
+def raccourcir_roles(fenetre, sequences, maximum, parent=None, consigne=""):
+    """Après un refus de taille. sequences : {rôle: (nom, séquence)} ; maximum : cases permises pour une paire."""
+    sequences = {r: s for r, s in sequences.items() if s}
+    longues = a_raccourcir([len(s) for _, s in sequences.values()], maximum)
+    demandes = [Demande(nom, s, role=r, choisie=longue) for (r, (nom, s)), longue in zip(sequences.items(), longues)]
+    suite = "Le morceau prendra la place de sa séquence ; la séquence entière reste dans la liste."
+    return ouvrir_extraction(fenetre, demandes, parent, f"{consigne}\n{suite}".strip())
 
 
 def refuser_taille(parent, texte, extraire):

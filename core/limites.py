@@ -30,6 +30,12 @@ def refus_dotplot(longueur_a, longueur_b):
             "Extrais une région d'une des deux séquences, puis relance le dotplot.")
 
 
+def a_raccourcir(longueurs, maximum):
+    """[bool] : les séquences plus longues que le côté du plus grand carré permis (20 000 pour un dotplot, 10 000 pour un
+    alignement). Une paire refusée en contient toujours au moins une."""
+    return [n * n > maximum for n in longueurs]
+
+
 def pire_paire(longueurs):
     """Les deux plus grandes longueurs : la paire la plus coûteuse d'une comparaison."""
     return tuple(sorted(longueurs)[-2:])

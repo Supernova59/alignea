@@ -18,6 +18,8 @@ class Demande:
     fin: int = None
     inverse: bool = False
     note: str = ""          # d'où viennent les positions
+    role: str = ""          # A, B ou C : le morceau y prendra la place de la séquence (après un refus de taille)
+    choisie: bool = True    # cochée à l'ouverture, si plusieurs morceaux sont proposés
 
 
 def lire_position(texte, quoi):

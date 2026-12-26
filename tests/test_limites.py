@@ -1,7 +1,7 @@
 import pytest
 
 from core import limites
-from core.limites import evaluer, pire_paire
+from core.limites import a_raccourcir, evaluer, pire_paire
 
 
 def test_seuils():
@@ -33,3 +33,11 @@ def test_refus_du_dotplot():
 
 def test_pire_paire():
     assert pire_paire([10, 500, 30]) == (30, 500)
+
+
+@pytest.mark.parametrize("longueurs, maximum, attendu", [
+    ((60_000, 20_000), 400_000_000, [True, False]), ((60_000, 20_001), 400_000_000, [True, True]),
+    ((60_000, 20_000), 100_000_000, [True, True]), ((400_000, 2_000), 400_000_000, [True, False]),
+    ((50, 10_001, 10_000), 100_000_000, [False, True, False])])
+def test_sequences_a_raccourcir(longueurs, maximum, attendu):
+    assert a_raccourcir(longueurs, maximum) == attendu

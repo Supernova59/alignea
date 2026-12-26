@@ -12,8 +12,7 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, Q
 from core.dotplot import calculer
 from core.alignement import aligner_complet, type_sequence
 from core.chemins import icone_application
-from core.extraction import Demande
-from core.limites import CELLULES_DOTPLOT, refus_dotplot
+from core.limites import CELLULES_DOTPLOT, CELLULES_REFUS, refus_dotplot
 from core.processus import executer
 from core.liste import ROLES
 from core.version import NOM
@@ -34,7 +33,7 @@ from gui.depot import repartir
 from gui.dialogues import message, montrer_onglet, taille_acceptee
 from gui.disposition import ecrire_tailles, lire_tailles, tailles_initiales
 from gui.dotplot import PanneauDotplot, ResultatDotplot
-from gui.extraction import ouvrir_extraction, refuser_taille
+from gui.extraction import raccourcir_roles, refuser_taille
 from gui.menus import GROUPES as GROUPES_ANALYSES, cible as cible_analyse
 from gui.perimes import AvertissementPerime
 from gui.theme import CHOIX, appliquer_theme, police_mono
@@ -77,7 +76,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.agrandi = None         # "dotplot" ou "alignement" s'il occupe toute la fenêtre
         self._annuler_dot = None    # Event du dotplot en cours de calcul
         self._serre = False
-        self._rangee_charger, self._espaces = [], []
+        self._rangee_charger, self._espaces, self._marges = [], [], []
 
         centre = QWidget()
         layout = QVBoxLayout(centre)
@@ -98,7 +97,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self.commandes = QWidget()          # masquées quand un résultat est agrandi
         haut = QVBoxLayout(self.commandes)
         haut.setContentsMargins(0, 0, 0, 0)
-        haut.addWidget(self._cadre_sequences())
+        self.cadre_sequences = self._cadre_sequences()
+        haut.addWidget(self.cadre_sequences)
         layout.addWidget(self.commandes)
         reglages = QHBoxLayout()
         reglages.addWidget(self._cadre_dotplot())
@@ -106,6 +106,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         haut.addLayout(reglages)
 
         self._espaces = [(cadre, cadre.layout().verticalSpacing()) for cadre in self.commandes.findChildren(QGroupBox)]
+        for cadre, _ in self._espaces:
+            cadre.setAccessibleName(cadre.title())
+        self._marges = [(d, d.getContentsMargins(), d.spacing()) for d in (rangee, layout, haut)]
 
         self._creer_menus()
 
@@ -195,9 +198,15 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self._serre = serre
         for w in self._rangee_charger:
             w.setVisible(not serre)
+        for disposition, marges, espace in self._marges:
+            disposition.setContentsMargins(*((m and 4 for m in marges) if serre else marges))
+            disposition.setSpacing(3 if serre else espace)
         for cadre, espace in self._espaces:
             cadre.layout().setVerticalSpacing(2 if serre else espace)
-            cadre.setProperty("serre", serre)           # marge intérieure : voir gui/theme.py
+            # marges : voir gui/theme.py. Le cadre des séquences, réduit à la rangée « NCBI : », se passe de titre.
+            sans_titre = serre and cadre is self.cadre_sequences
+            cadre.setTitle("" if sans_titre else cadre.accessibleName())
+            cadre.setProperty("serre", ("sans titre" if sans_titre else "titre") if serre else "")
             cadre.style().unpolish(cadre)
             cadre.style().polish(cadre)
             QApplication.sendEvent(cadre, QEvent(QEvent.StyleChange))       # sinon l'ancienne marge reste
@@ -653,12 +662,9 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         self._memoriser_disposition()
         event.accept()
 
-    def _demandes_ab(self):
-        """A et B, positions à saisir : pour extraire une région quand elles sont trop longues."""
-        return [Demande(*self.seqs[r]) for r in "AB" if self.seqs[r]]
-
-    def extraire_region(self, consigne=""):
-        ouvrir_extraction(self, self._demandes_ab(), consigne=consigne)
+    def extraire_region(self, consigne="", maximum=CELLULES_REFUS):
+        """Après un refus : A et B, positions à saisir ; chaque morceau prendra la place de sa séquence."""
+        raccourcir_roles(self, {r: self.seqs[r] for r in "AB"}, maximum, consigne=consigne)
 
     def tracer(self):
         if self.tache is not None and self.tache.isRunning():       # sinon « Annuler » viserait un autre calcul
@@ -666,7 +672,7 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
         if len(a) * len(b) > CELLULES_DOTPLOT:
             texte = refus_dotplot(len(a), len(b))
-            refuser_taille(self, texte, lambda: self.extraire_region(texte.split("\n")[0]))
+            refuser_taille(self, texte, lambda: self.extraire_region(texte.split("\n")[0], CELLULES_DOTPLOT))
             return
         inverse = self.chk_rc.isChecked()
         if inverse and type_sequence(b) != "nucleotide":

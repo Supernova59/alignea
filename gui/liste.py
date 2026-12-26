@@ -428,9 +428,18 @@ class ListeMixin:
         self.panneau.choisir(bilan.entrees[0])
         return bilan
 
-    def ajouter_morceaux(self, entrees):
-        """Ajoute des morceaux extraits et les choisit dans la liste."""
+    def ajouter_morceaux(self, entrees, remplacements=()):
+        """Ajoute des morceaux extraits et les choisit dans la liste. remplacements : [(Demande, Entree)], après un refus
+        de taille : le morceau prend le rôle de sa séquence, sauf si une autre y a été mise entre-temps."""
         bilan = self.ajouter_sequences(entrees)
+        phrases = []
+        for demande, morceau in remplacements:
+            if self.seqs[demande.role] == (demande.nom, demande.sequence):
+                self.definir_sequence(demande.role, morceau.paire, morceau.origine)
+                phrases.append(f"{demande.role} est maintenant {court(self.seqs[demande.role][0])} ; "
+                               f"{court(demande.nom)} reste entière dans la liste.")
+            else:
+                phrases.append(f"{demande.role} a changé entre-temps : son rôle n'est pas modifié.")
         self.replier_liste(False)
         self.panneau.choisir(bilan.entrees[0])
         for e in bilan.entrees[1:]:
@@ -438,7 +447,9 @@ class ListeMixin:
         nouvelles = ", ".join(court(e.nom) for e in bilan.nouvelles)
         deja = ", ".join(court(e.nom) for e in bilan.entrees if e not in bilan.nouvelles)
         self.panneau.dire(" ".join(t for t in (nouvelles and f"Ajouté : {nouvelles}.",
-                                               deja and f"Déjà dans la liste : {deja}.") if t))
+                                               deja and f"Déjà dans la liste : {deja}.", *phrases) if t))
+        if phrases:
+            self.statusBar().showMessage(" ".join(phrases), 10000)
         return bilan
 
     def retirer_sequences(self, entrees):

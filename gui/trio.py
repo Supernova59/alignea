@@ -9,8 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from core.comparaison import comparer
 from core.dotplot import calculer, tracer_dotplot
-from core.extraction import Demande
-from core.limites import CELLULES_DOTPLOT, evaluer, pire_paire
+from core.limites import CELLULES_DOTPLOT, CELLULES_REFUS, evaluer, pire_paire
 from core.ncbi import telecharger_fasta
 from core.processus import executer
 from core.rapport import table_comparaison
@@ -18,7 +17,7 @@ from gui.couleurs import blocs_alignement, colorer_alignement
 from gui.dialogues import (FenetreOutil, avertir, independante, message, ramener,
                            taille_acceptee, unique)
 from gui.exports import exporter_csv
-from gui.extraction import ouvrir_extraction
+from gui.extraction import raccourcir_roles
 from gui.liste import FILTRE, court
 from gui.perimes import AvertissementPerime
 from gui.regions import PageRegions
@@ -238,7 +237,7 @@ class DialogueTrio(FenetreOutil):
         self._resultats_affiches()
 
     def _extraire_region(self, consigne=""):
-        ouvrir_extraction(self.fenetre, [Demande(*s) for s in self.sequences_comparees], self, consigne)
+        raccourcir_roles(self.fenetre, dict(zip("ABC", self.sequences_comparees)), CELLULES_REFUS, self, consigne)
 
     def _ajouter_regions(self):
         self.page_regions = PageRegions(self, *self.sequences_comparees)

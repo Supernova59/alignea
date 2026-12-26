@@ -19,7 +19,7 @@ PAS_CURSEUR, PAS_VUE = 10, 80   # flèches, en pixels
 TOLERANCE = 8                   # distance maximale entre le clic et une diagonale, en pixels
 ROUGE = "#d1242f"
 LARGE, HAUT = 480, 330         # au-dessous, le panneau se resserre
-HAUT_COTE = 460                 # au-dessous, le détail va à droite du dessin s'il y a la place
+LARGE_COTE, LARGE_DETAIL = 700, 330     # largeur minimale pour mettre le détail à droite du dessin, et sa largeur
 MARGE_HAUT, MARGE_DROITE, MARGE_BAS = 46, 14, 8
 AIDE = ("Molette : zoomer sur le pointeur. Glisser : déplacer. Maj + glisser : zoomer sur une zone. Clic : choisir une "
         "diagonale.\nClavier : flèches pour le curseur (Maj : zone, Ctrl : déplacer la vue), Entrée pour choisir la "
@@ -479,18 +479,25 @@ class PanneauDotplot(QWidget):
         self._boutons()
 
     def resizeEvent(self, evenement):
-        """Panneau bas (écran de portable) : le détail passe à droite du dessin s'il y a la place ; sinon, seul son
-        résumé reste, et « Agrandir » montre tout."""
+        """Le détail va à droite du dessin ou dessous, là où il lui laisse le plus de place ; s'il n'y en a pas assez, seul
+        son résumé reste, et « Agrandir » montre tout."""
         super().resizeEvent(evenement)
         etroit, bas = self.width() < LARGE, self.height() < HAUT
-        cote = self.height() < HAUT_COTE and self.width() >= 700
+        cote = self.width() >= LARGE_COTE and self._plus_grand_a_cote()
         self.barre.setDirection(QBoxLayout.TopToBottom if etroit else QBoxLayout.LeftToRight)
         self.haut.setDirection(QBoxLayout.TopToBottom if etroit or cote else QBoxLayout.LeftToRight)
         self.corps.setDirection(QBoxLayout.LeftToRight if cote else QBoxLayout.TopToBottom)
-        self.detail.setFixedWidth(330) if cote else self.detail.setMaximumWidth(16777215)
+        self.detail.setFixedWidth(LARGE_DETAIL) if cote else self.detail.setMaximumWidth(16777215)
         if not cote:
             self.detail.setMinimumWidth(0)
         self.texte.setVisible(cote or not bas)
+
+    def _plus_grand_a_cote(self):
+        """Le dessin est à peu près carré : son côté, avec le détail à droite puis avec le détail dessous."""
+        largeur = self.width() - 60 - MARGE_DROITE                  # 60 : graduations et nom de B
+        hauteur = self.height() - self.barre.sizeHint().height() - MARGE_HAUT - MARGE_BAS
+        detail = self.texte.height() + self.b_extraire.sizeHint().height() + 8
+        return min(largeur - LARGE_DETAIL, hauteur) > min(largeur, hauteur - detail)
 
     def afficher(self, resultat):
         self.canvas.afficher(resultat)

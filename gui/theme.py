@@ -57,7 +57,8 @@ QGroupBox {{
     border: 1px solid {c['bord']}; border-radius: 6px;
     margin-top: 1.1em; padding: 8px 8px 6px 8px; background: {c['surface']};
 }}
-QGroupBox[serre="true"] {{ padding: 3px 8px 2px 8px; }}
+QGroupBox[serre="titre"] {{ padding: 3px 8px 2px 8px; }}
+QGroupBox[serre="sans titre"] {{ padding: 3px 8px 2px 8px; margin-top: 0; }}
 QGroupBox::title {{
     subcontrol-origin: margin; left: 10px; padding: 0 4px; color: {c['discret']};
 }}
