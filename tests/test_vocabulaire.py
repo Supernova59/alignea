@@ -43,7 +43,7 @@ def test_documentation(nom):
 
 def test_aide_de_la_ligne_de_commande(capsys):
     from alignea_cli import main
-    for commande in ([], ["align"], ["orf"], ["motif"], ["evalue"], ["fastq-clean"], ["n50"]):
+    for commande in ([], ["align"], ["orf"], ["motif"], ["evalue"], ["extraire"], ["fastq-clean"], ["n50"]):
         with pytest.raises(SystemExit):
             main([*commande, "-h"])
         aide = capsys.readouterr().out
