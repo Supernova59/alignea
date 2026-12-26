@@ -2,7 +2,8 @@ import datetime
 import io
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from core.alignement import type_sequence
 from core.export import fasta_aligne
@@ -63,10 +64,24 @@ class ExportMixin:
         return page.resultat if page is not None else None
 
     def exporter_dotplot(self):
-        if not self.figure.axes:
+        if self.contexte_dot is None:
             message(self, "Export", "Aucun dotplot à exporter.")
             return
-        exporter_figure(self, self.figure, "Exporter le dotplot", self.statusBar())
+        etendue = "entiere" if self.canvas.vue.entiere else self.demander_etendue()
+        if etendue:
+            exporter_figure(self, self.dot.figure_export(etendue == "zone"), "Exporter le dotplot", self.statusBar())
+
+    def demander_etendue(self):
+        """Dotplot zoomé : "zone", "entiere", ou None pour renoncer (méthode séparée pour les tests)."""
+        boite = QMessageBox(QMessageBox.Question, "Exporter le dotplot", "Que faut-il exporter ?", parent=self)
+        zone = boite.addButton("Zone affichée", QMessageBox.AcceptRole)
+        entiere = boite.addButton("Vue entière", QMessageBox.AcceptRole)
+        annuler = boite.addButton("Annuler", QMessageBox.RejectRole)
+        boite.setDefaultButton(zone)
+        boite.setEscapeButton(annuler)
+        boite.setWindowModality(Qt.WindowModal)
+        boite.exec()
+        return {zone: "zone", entiere: "entiere"}.get(boite.clickedButton())
 
     def _exporter_texte(self, titre, filtre, extension, texte):
         chemin = choisir_sortie(self, titre, filtre, extension)
@@ -121,8 +136,8 @@ class ExportMixin:
             figures.append(("Carte des régions communes", "Hachures : régions communes à deux séquences seulement.",
                             figure_png(regions.figure)))
         dot = self.contexte_dot
-        if self.figure.axes and dot and (dot["seq_a"], dot["seq_b"]) == (a, b):
-            figures.append(("Dotplot", dot["legende"], figure_png(self.figure)))
+        if dot and (dot["seq_a"], dot["seq_b"]) == (a, b):
+            figures.append(("Dotplot", dot["legende"], figure_png(self.dot.figure_export())))
         outils = getattr(self, "_outils", None)
         hydro = getattr(outils, "hydropathie", None)
         if hydro and hydro["seq"].upper() in (a.upper(), b.upper()):

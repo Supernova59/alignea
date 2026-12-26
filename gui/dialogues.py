@@ -107,12 +107,14 @@ def message(parent, titre, texte, icone=QMessageBox.Information):
     return boite
 
 
-def taille_acceptee(parent, longueur_a, longueur_b):
+def taille_acceptee(parent, longueur_a, longueur_b, extraire):
     """Estime n × m avant d'aligner : True si on peut y aller (taille raisonnable ou
-    confirmée), False si c'est refusé par core.limites ou par l'utilisateur."""
+    confirmée), False si c'est refusé par core.limites ou par l'utilisateur.
+    extraire(consigne) : ouvre l'extraction d'une région, proposée avec le refus."""
     verdict, texte = evaluer(longueur_a, longueur_b)
     if verdict == "refuser":
-        avertir(parent, "Trop grand", texte)
+        from gui.extraction import refuser_taille
+        refuser_taille(parent, texte, lambda: extraire(texte.split("\n")[0]))
         return False
     if verdict == "avertir":
         boite = QMessageBox(QMessageBox.Question, "Grand alignement", texte,

@@ -10,7 +10,11 @@ A desktop application (Python + PySide6) that makes everyday bioinformatics easi
 - A sequence list that is always visible: FASTA, GenBank and EMBL files (as many as you like, drag and drop), NCBI
   downloads and BLAST hits. Pick A, B and C from it with the mouse or the A, B and C keys
 - NCBI search and download, BLAST
-- Dot plots; pairwise alignment (global, semi-global, local; DNA scores or BLOSUM62)
+- Dot plots up to 20,000 × 20,000: zoom at the pointer, pan, zoom to an area, positions and letters under the pointer.
+  Click a diagonal to get its positions and alignment. Everything also works from the keyboard
+- Extract a piece of a sequence (start, end, reverse complement) into the list, from the list itself, a diagonal, a shared
+  region or an ORF. Positions start at 1, both ends included, and always refer to the original sequence
+- Pairwise alignment (global, semi-global, local; DNA scores or BLOSUM62)
 - Dynamic programming matrix (global, semi-global, local), step by step, with every computation shown and all
   optimal paths
 - Three-sequence comparison, with the exact regions shared by all three or by only two
@@ -22,6 +26,10 @@ A desktop application (Python + PySide6) that makes everyday bioinformatics easi
 
 If a file holds several sequences, they all go to the list and you choose; the program never picks one for you. On the
 command line, `align` uses the first one and says so on standard error; `--nom-a` and `--nom-b` select by name.
+
+Command line, to extract a piece as FASTA (`--inverse` for the reverse complement):
+
+    python alignea_cli.py extraire seq.fasta --debut 100 --fin 250 [--inverse] [--nom NAME] [--out piece.fasta]
 
 ## Download (Windows)
 Get the zip from the **[latest release](https://github.com/Supernova59/alignea/releases/latest)**, unzip it and run

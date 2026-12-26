@@ -9,10 +9,12 @@ from core.alignement import aligner_complet, type_sequence
 from core.annotation import chercher_orfs
 from core.comparaison import choisir_bareme, pourcentage_identite
 from core.export import blocs_alignement, orfs_vers_gff3
+from core.extraction import extraire, remarque_type
 from core.fastq import contenu_gc, lire_fastq, nettoyer, statistiques_assemblage, vers_fastq
 from core.genbank import lire_sequences
 from core.liste import ListeSequences, lire_fichier
 from core.motifs import chercher_motif
+from core.msa import vers_fasta
 from core.stats import evalue, pvalue, score_en_bits
 
 
@@ -25,7 +27,7 @@ def _sequences(chemin):
 
 
 def _choisir(chemin, nom, option):
-    """(id, séquence) à aligner : celle qui porte ce nom, sinon la première, avec un avertissement (sortie
+    """Entree à utiliser : celle qui porte ce nom, sinon la première, avec un avertissement (sortie
     d'erreur) si le fichier en contient d'autres. Mêmes noms que dans l'application : si « x » est répété
     avec une séquence différente, la seconde s'appelle x_2, ou x_3 si le fichier
     contient déjà un x_2 (core/liste.py)."""
@@ -49,7 +51,7 @@ def _choisir(chemin, nom, option):
     if nom is None and len(noms) + len(lecture.refusees) > 1:
         avertir(f"{len(noms)} séquence(s) utilisable(s), seule {entree.nom} est utilisée ; "
                 f"{option} NOM pour choisir parmi : {disponibles}")
-    return entree.nom, entree.sequence.upper()
+    return entree
 
 
 # ---------------------------------------------------------------- align
@@ -57,7 +59,9 @@ MODES = {"global": "global", "local": "local", "semi": "semi-global", "semi-glob
 
 
 def cmd_align(args):
-    (id_a, a), (id_b, b) = _choisir(args.a, args.nom_a, "--nom-a"), _choisir(args.b, args.nom_b, "--nom-b")
+    (id_a, a), (id_b, b) = (_choisir(chemin, nom, option).paire for chemin, nom, option in (
+        (args.a, args.nom_a, "--nom-a"), (args.b, args.nom_b, "--nom-b")))
+    a, b = a.upper(), b.upper()
     if args.matrice:
         params = {"matrice": args.matrice, "ouverture": args.ouverture, "extension": args.extension}
         bareme = f"{args.matrice}, gap {args.ouverture}/{args.extension}"
@@ -86,6 +90,34 @@ def _parser_align(sous):
     p.add_argument("--extension", type=float, default=-1, help="gap avec --matrice (défaut -1)")
     p.add_argument("--largeur", type=int, default=60, help="largeur des blocs affichés")
     p.set_defaults(func=cmd_align)
+
+
+# ---------------------------------------------------------------- extraire
+def cmd_extraire(args):
+    source = _choisir(args.fichier, args.nom, "--nom")
+    morceau = extraire(source.nom, source.sequence, args.debut, args.fin, args.inverse)
+    remarque = remarque_type(source.sequence, morceau.sequence)
+    if remarque:
+        print(f"avertissement : {remarque}", file=sys.stderr)
+    texte = vers_fasta([morceau.paire])
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(texte)
+        print(f"FASTA écrit : {args.out} ({morceau.nom}, {morceau.longueur})")
+    else:
+        print(texte, end="")
+
+
+def _parser_extraire(sous):
+    p = sous.add_parser("extraire", help="extraire un morceau d'une séquence, en FASTA")
+    p.add_argument("fichier")
+    p.add_argument("--debut", type=int, required=True, help="première position (la première lettre est 1)")
+    p.add_argument("--fin", type=int, required=True, help="dernière position, comprise")
+    p.add_argument("--inverse", action="store_true",
+                   help="complément inverse du morceau (ADN) ; les positions restent celles du fichier")
+    p.add_argument("--nom", metavar="NOM", help="séquence à prendre s'il y en a plusieurs (défaut : la première)")
+    p.add_argument("--out", metavar="SORTIE", help="fichier FASTA à écrire (défaut : la sortie standard)")
+    p.set_defaults(func=cmd_extraire)
 
 
 # ---------------------------------------------------------------- orf
@@ -204,8 +236,8 @@ def _parser_n50(sous):
 
 
 # ---------------------------------------------------------------- programme principal
-SOUS_COMMANDES = (_parser_align, _parser_orf, _parser_motif, _parser_evalue, _parser_fastq_clean,
-                  _parser_n50)
+SOUS_COMMANDES = (_parser_align, _parser_extraire, _parser_orf, _parser_motif, _parser_evalue,
+                  _parser_fastq_clean, _parser_n50)
 
 
 def construire_parser():

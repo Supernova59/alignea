@@ -30,7 +30,6 @@ def verifier(fenetre, rapport):
     from core.alignement import aligner_complet
     from core.chemins import (dossier_application, dossier_cache, dossiers_outils,
                               icone_application)
-    from core.dotplot import dotplot, tracer_dotplot
     from core.genbank import lire_sequences
     from core.msa import aligner_multiple, decrire_programme, trouver_programme
 
@@ -88,14 +87,36 @@ def verifier(fenetre, rapport):
     etape("processus de calcul", processus)
 
     def figure():
-        (na, a), (nb, b) = sequences[:2]
-        fenetre.figure.clear()
-        tracer_dotplot(dotplot(a, b, 11, 6), fenetre.figure.add_subplot(111), na, nb)
-        fenetre.canvas.draw()
+        """Calcul, dessin, zoom, choix d'une diagonale sur le complément inverse, export et extraction."""
+        from PySide6.QtWidgets import QApplication
+        fenetre.definir_sequence("A", ("a", "CCCGATTACAGG"))
+        fenetre.definir_sequence("B", ("b", "AATGTAATCA"))
+        fenetre.spin.setValue(3)
+        fenetre.seuil.setValue(3)
+        fenetre.chk_rc.setChecked(True)
+        fenetre.tracer()
+        if not fenetre.tache.wait(60_000):
+            raise RuntimeError("calcul trop long")
+        QApplication.processEvents()
+        fenetre.chk_rc.setChecked(False)
+        canvas = fenetre.canvas
+        canvas.zoomer(2)
+        canvas.vue_entiere()
+        if canvas.choisir(5, 3) != (4, 10, 2, 8):
+            raise RuntimeError(f"diagonale inattendue : {canvas.diagonale}")
+        canvas.redessiner()
+        canvas.draw()
         chemin = Path(tempfile.gettempdir()) / "alignea-verification.png"
-        fenetre.figure.savefig(chemin)
-        return f"dotplot dessiné et exporté ({chemin.stat().st_size} octets)"
-    etape("dotplot matplotlib (qtagg)", figure)
+        fenetre.dot.figure_export().savefig(chemin)
+        taille = chemin.stat().st_size
+        chemin.unlink()
+        fenetre.dot.extraire()
+        fenetre._extraction.ajouter()
+        morceaux = [e.paire for e in fenetre.panneau.selection()]
+        if morceaux != [("a_4-10", "GATTACA"), ("b_3-9_rc", "GATTACA")]:
+            raise RuntimeError(f"morceaux inattendus : {morceaux}")
+        return f"dotplot dessiné, zoomé et exporté ({taille} octets), diagonale extraite"
+    etape("dotplot et extraction", figure)
 
     def pas_a_pas():
         from core.pd import MODES, Probleme

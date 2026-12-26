@@ -5,6 +5,30 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+### Ajouté
+- Dotplot : zoom à la molette sur le pointeur, déplacement, zoom sur une zone, retour à la vue entière ; positions et
+  lettres au survol. Tout se fait aussi au clavier.
+- Dotplot : un clic sur une diagonale la met en évidence, avec ses positions en A et en B et son alignement. Les deux
+  morceaux s'extraient vers la liste.
+- Extraire un morceau d'une séquence (début, fin, complément inverse), avec un aperçu : depuis la liste, une diagonale, une
+  région commune, un ORF, ou le message qui refuse des séquences trop longues.
+- Après un refus « trop longues », seules les séquences à raccourcir sont cochées, et le morceau extrait prend la place de
+  la sienne (A, B ou C). La séquence entière reste dans la liste.
+- Ligne de commande : `extraire`, sortie en FASTA.
+- Export du dotplot : vue entière ou zone affichée.
+- Le calcul d'un dotplot peut être annulé.
+
+### Modifié
+- Dotplot jusqu'à 400 millions de cases (20 000 × 20 000) au lieu de 25 millions, avec bien moins de mémoire.
+- Le dotplot occupe plus de place : toute la zone s'il est seul, les trois quarts avec un alignement, ou côte à côte
+  si la fenêtre est large. La taille choisie dans une version précédente est oubliée une fois.
+- Sur un écran de portable, les réglages se resserrent quand un résultat est affiché ; la rangée « Charger FASTA »
+  s'efface alors (menu Fichier ou liste).
+- « Agrandir le résultat » montre le dotplot en grand, sans les réglages ; une seconde fois, l'alignement.
+- Avec « B en complément inverse », l'axe de B montre les positions de la séquence d'origine.
+
 ## [0.3.0] - 2026-12-25
 
 ### Ajouté
@@ -129,7 +153,8 @@ Première version publiée, sous le nom Seqora.
 - Ligne de commande, bot Discord, Rich Presence.
 - Application Windows autonome (PyInstaller).
 
-[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Supernova59/alignea/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Supernova59/alignea/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Supernova59/alignea/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Supernova59/alignea/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Supernova59/alignea/compare/v0.1.2...v0.1.3

@@ -61,6 +61,30 @@ def cliquer(page, texte):
     next(b for b in page.findChildren(QPushButton) if b.text().startswith(texte)).click()
 
 
+def dotplot_agrandi(f):
+    """Séquences tirées au hasard, avec un segment commun et des différences ; positions connues."""
+    from random import Random
+    r = Random(4)
+    a, b = ("".join(r.choice("ACGT") for _ in range(n)) for n in (6000, 5000))
+    b = b[:1200] + a[2000:4200] + b[3400:]
+    b = "".join(r.choice("ACGT") if r.random() < 0.03 else x for x in b)
+    roles = dict(f.liste.roles)
+    f.definir_sequence("A", ("contig_1", a))
+    f.definir_sequence("B", ("contig_2", b))
+    f.tracer()
+    attendre(f)
+    f.agrandir_resultat()
+    f.statusBar().clearMessage()
+    for _ in range(5):
+        app.processEvents()
+    f.canvas.choisir(3000, 2200)
+    f.canvas.survol.emit((3000, 2200))
+    capturer(f, "dotplot.png")
+    f.retablir_disposition()
+    for role, entree in roles.items():
+        f.definir_role(role, entree)
+
+
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     f = Fenetre()
@@ -82,6 +106,7 @@ def main():
     capturer(f, "sombre.png")
     f.changer_theme("clair")
 
+    dotplot_agrandi(f)
     f.panneau.modele.retirer(f.liste.entrees[3:])
     trio = f.ouvrir_trio()
     trio.resize(900, 640)

@@ -7,10 +7,12 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
+from core.extraction import Demande
 from core.processus import executer
 from core.regions import (CATEGORIES, CLES, EXPLICATION, NOMS, couverture, des_trois, fusionner,
                           longueur_par_defaut, regions_communes, remarque, table_regions, texte_positions)
 from gui.exports import exporter_csv, exporter_figure
+from gui.extraction import ouvrir_extraction
 from gui.theme import police_mono
 from gui.travailleur import Travailleur
 
@@ -78,7 +80,10 @@ class PageRegions(QWidget):
         ligne = QHBoxLayout()
         self.titre = QLabel("Longueur minimale d'une région (?) :")
         ligne.addWidget(self.titre)
-        for w in (self.longueur, self.btn_csv, self.btn_figure):
+        self.btn_extraire = QPushButton("Extraire…")
+        self.btn_extraire.setToolTip("Extraire la région choisie dans le tableau vers la liste")
+        self.btn_extraire.clicked.connect(self.extraire)
+        for w in (self.longueur, self.btn_csv, self.btn_figure, self.btn_extraire):
             ligne.addWidget(w)
         ligne.addStretch(1)
         self.resume = QLabel()
@@ -192,13 +197,28 @@ class PageRegions(QWidget):
         for b in (self.btn_csv, self.btn_figure):
             b.setEnabled(bool(regions))
 
-    def _dessiner(self):
+    def _choisie(self):
         lignes = self.table.selectionModel().selectedRows()
-        choisie = self.regions[lignes[0].row()] if lignes and self.regions else None
+        return self.regions[lignes[0].row()] if lignes and self.regions else None
+
+    def extraire(self):
+        """La première position de la région dans chaque séquence qui la contient ; les autres sont rappelées."""
+        region, demandes = self._choisie(), []
+        for cle, sequence in zip(CLES, self.sequences) if region else ():
+            positions = region["positions"][cle]
+            if positions:
+                note = f"Autres positions de cette région : {texte_positions(positions[1:])}" if positions[1:] else ""
+                demandes.append(Demande(self.identifiants[cle], sequence, *positions[0], note=note))
+        if demandes:
+            ouvrir_extraction(self.dialogue.fenetre, demandes, self.dialogue)
+
+    def _dessiner(self):
+        choisie = self._choisie()
+        self.btn_extraire.setEnabled(choisie is not None)
         if choisie is not None:
             self.detail.setText(remarque(choisie, self.positions_trois) or " ")      # garde sa hauteur
         else:
-            self.detail.setText("Clique sur une ligne pour l'encadrer sur la carte." if self.regions else "")
+            self.detail.setText("Clique sur une ligne pour l'encadrer sur la carte ou l'extraire." if self.regions else "")
         visibles = sorted(self.regions, key=lambda r: -r["longueur"])[:CARTE_MAX]
         if choisie is not None and not any(r is choisie for r in visibles):
             visibles.append(choisie)

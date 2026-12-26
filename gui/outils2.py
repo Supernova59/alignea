@@ -10,11 +10,13 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, Q
 from core.alignement import type_sequence
 from core.annotation import chercher_orfs, profil_hydropathie, regions_hydrophobes, traduire
 from core.export import orfs_vers_gff3
+from core.extraction import Demande
 from core.liste import ROLES, nature_melangee
 from core.rapport import table_hydropathie, table_orfs
 from core.msa import aligner_et_decrire, texte_alignement, trouver_programme, vers_fasta
 from gui.dialogues import avertir, message
 from gui.exports import exporter_csv, exporter_figure
+from gui.extraction import ouvrir_extraction
 from gui.liste import VERS_LISTE, court, pluriel
 from gui.reglages import reglages as parametres
 from gui.travailleur import Travailleur
@@ -59,9 +61,11 @@ def page_orf(dialogue):
     choix_proteine.setSizeAdjustPolicy(QComboBox.AdjustToContents)
     choix_proteine.setAccessibleName("Protéine à ajouter à la liste")
     btn_liste = QPushButton("Ajouter la protéine à la liste")
+    btn_adn = QPushButton("Extraire l'ADN…")
+    btn_adn.setToolTip("Extraire l'ORF choisi, codon stop compris, vers la liste")
     ajoutee = QLabel()
     ajoutee.setObjectName("note")
-    for w in (choix_proteine, btn_liste):
+    for w in (choix_proteine, btn_liste, btn_adn):
         w.setEnabled(False)
         bas.addWidget(w)
     bas.addWidget(ajoutee, 1)
@@ -69,16 +73,20 @@ def page_orf(dialogue):
     dernier = {}  # résultat de la dernière recherche d'ORF (pour l'export)
 
     def proposer(choix):
-        """choix : [(texte, nom, protéine, origine)] que l'on peut ajouter à la liste."""
+        """choix : [(texte, nom, protéine, origine, Demande de l'ADN ou None)] que l'on peut ajouter à la liste."""
         choix_proteine.clear()
         for texte, *donnees in choix:
             choix_proteine.addItem(texte, donnees)
         ajoutee.clear()
         for w in (choix_proteine, btn_liste):
             w.setEnabled(bool(choix))
+        btn_adn.setEnabled(bool(choix) and choix[0][-1] is not None)
+
+    def extraire_adn():
+        ouvrir_extraction(dialogue.fenetre, [choix_proteine.currentData()[-1]], dialogue)
 
     def ajouter():
-        nom, prot, origine = choix_proteine.currentData()
+        nom, prot, origine, _ = choix_proteine.currentData()
         bilan = dialogue.fenetre.ajouter_calculee(nom, prot, origine)
         entree = bilan.entrees[0]
         ajoutee.setText(f"{court(entree.nom)} : " + ("ajoutée à la liste" if bilan.nouvelles else "déjà dans la liste"))
@@ -104,8 +112,8 @@ def page_orf(dialogue):
         sortie.setPlainText("\n".join(lignes))
         proposer([(f"ORF {o['debut']}–{o['fin']}, cadre {o['cadre']} ({o['longueur_aa']} aa)",
                    f"{ident}_ORF_{o['debut']}-{o['fin']}_cadre{o['cadre']}", o["proteine"],
-                   f"traduction de {ident}, ORF {o['debut']}–{o['fin']}, brin {o['brin']}, cadre {o['cadre']}")
-                  for o in orfs])
+                   f"traduction de {ident}, ORF {o['debut']}–{o['fin']}, brin {o['brin']}, cadre {o['cadre']}",
+                   Demande(ident, seq, o["debut"], o["fin"], o["brin"] == "-")) for o in orfs])
 
     def traduire_cadre():
         entree = dialogue._sequence(cible.currentText())
@@ -121,7 +129,7 @@ def page_orf(dialogue):
                             + "\n".join(blocs))
         n = cadre.currentText()
         proposer([(f"cadre {n} ({len(prot)} aa)", f"{ident}_cadre{n}", prot,
-                   f"traduction de {ident}, cadre {n} en entier (* : stop)")] if prot else [])
+                   f"traduction de {ident}, cadre {n} en entier (* : stop)", None)] if prot else [])
 
     def exporter_gff3():
         if not dernier.get("orfs"):
@@ -142,6 +150,7 @@ def page_orf(dialogue):
         dialogue.fenetre.statusBar().showMessage(
             f"{len(dernier['orfs'])} ORF exporté(s) : {chemin}", 5000)
 
+    btn_adn.clicked.connect(extraire_adn)
     btn_orf.clicked.connect(chercher)
     btn_tr.clicked.connect(traduire_cadre)
     btn_liste.clicked.connect(ajouter)
