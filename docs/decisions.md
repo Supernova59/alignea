@@ -98,10 +98,16 @@
   l'axe. Le survol écrit la lettre d'origine et son complément.
 - **Place** : un résultat seul prend toute la zone ; à deux, 75 % pour le dotplot, ou côte à côte si la fenêtre est large ou
   basse. L'ancien partage enregistré est ignoré, sinon le dotplot resterait petit après la mise à jour.
-- **Fenêtre basse** (moins de 640 px de haut) : dès qu'un résultat est affiché, les réglages se resserrent et la rangée
-  « Charger FASTA » s'efface ; le menu Fichier, la liste et la barre d'état la remplacent. À 1093 × 534, le dotplot passe de
-  240 à 296 px, et de 171 à 234 px avec des lignes de texte 50 % plus hautes. Le test impose trois hauteurs de ligne, pour
-  ne plus dépendre des polices installées.
+- **Fenêtre basse** (moins de 640 px de haut) : dès qu'un résultat est affiché, les réglages se resserrent ; la rangée
+  « Charger FASTA » et le titre de son cadre s'effacent (menu Fichier, liste et barre d'état les remplacent). À 1093 × 534, le
+  dotplot passe de 240 à 327 px, et de 171 à 273 px avec des lignes de texte de 21 px au lieu de 14. Vérifié avec
+  Inter et avec DejaVu seule ; le test impose trois hauteurs de ligne.
+- **Détail de la diagonale** : à droite du dessin ou dessous, selon ce qui donne le plus grand dessin, au lieu d'un seuil de
+  hauteur fixe : quelques pixels de police suffisaient à faire perdre 100 px au dotplot.
+- **Extraction après un refus** : sont cochées les séquences plus longues que le côté du plus grand carré permis (20 000 pour
+  un dotplot, 10 000 pour un alignement). Une séquence cochée mais laissée vide est gardée entière et ne bloque pas. Le
+  morceau prend le rôle de sa séquence, sauf si une autre y a été mise entre-temps. Vaut aussi pour la significativité et
+  la comparaison A/B/C, refusées pour la même raison. Les autres extractions ne changent aucun rôle.
 - **Agrandir le résultat** : le dotplot d'abord ; une seconde fois, l'alignement, que cette commande agrandissait avant.
 - **Extraction** : bornes saisies dans des champs de texte, car une case numérique corrigerait en silence. Les positions sont
   toujours celles de la séquence d'origine, début ≤ fin, même pour le complément inverse (`_rc`). Une région présente
