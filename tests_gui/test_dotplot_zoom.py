@@ -2,8 +2,8 @@
 import matplotlib.image
 import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -36,10 +36,16 @@ def molette(canvas, ici, crans):
                                                Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
 
 
+def survoler(canvas, ici, boutons=Qt.NoButton, touches=Qt.NoModifier):
+    """QTest.mouseMove passe par le curseur du système : à 150 %, l'événement n'arrive pas toujours."""
+    QApplication.sendEvent(canvas, QMouseEvent(QEvent.MouseMove, QPointF(ici), QPointF(canvas.mapToGlobal(ici)),
+                                               Qt.NoButton, boutons, touches))
+
+
 def glisser(canvas, depart, arrivee, touches=Qt.NoModifier):
     QTest.mousePress(canvas, Qt.LeftButton, touches, depart)
     for i in range(1, 5):
-        QTest.mouseMove(canvas, depart + (arrivee - depart) * i / 4)
+        survoler(canvas, depart + (arrivee - depart) * i / 4, Qt.LeftButton, touches)
     QTest.mouseRelease(canvas, Qt.LeftButton, touches, arrivee)
 
 
@@ -80,7 +86,7 @@ def test_molette_sur_le_pointeur_et_deplacement(app, grand):
     molette(c, ici, 8)
     assert not c.vue.entiere and np.allclose(c.vue.vers_positions(*c._pixel(ici)), avant)
     assert np.isclose(c.vue._echelle_entiere / c.vue.echelle, 1.25 ** 8)
-    QTest.mouseMove(c, point(c, 360, 560))              # une case fait maintenant plus d'un pixel
+    survoler(c, point(c, 360, 560))              # une case fait maintenant plus d'un pixel
     assert c.vue.echelle < 1 and f"A 360 : {c.resultat.a[359]}   B 560 : {c.resultat.a[359]}" in c.window().dot.survol.text()
     # la position saisie suit la souris, sans choisir de diagonale
     glisser(c, ici, ici + QPoint(-60, 40))
@@ -143,11 +149,12 @@ def test_complement_inverse(app, fenetre, attendre):
     """Positions et lettres comptées à la main sur la séquence B d'origine."""
     c = tracer(fenetre, attendre, ("a", A), ("b", RC), inverse=True)
     # ligne 2 du dessin : position 9 de RC, un C, lu G sur l'autre brin, face au G en 4 de A
-    QTest.mouseMove(c, point(c, 4, 2))
+    survoler(c, point(c, 4, 2))
     assert fenetre.dot.survol.text() == "A 4 : G   B 9 : C (complément : G)"
     ax = c.figure.axes[0]
-    assert dict(zip(ax.get_yticks(), (t.get_text() for t in ax.get_yticklabels()))) == {
-        1: "10", 2: "9", 3: "8", 4: "7", 5: "6", 6: "5", 7: "4", 8: "3"}
+    ecrites = dict(zip(ax.get_yticks(), (t.get_text() for t in ax.get_yticklabels())))
+    justes = {1: "10", 2: "9", 3: "8", 4: "7", 5: "6", 6: "5", 7: "4", 8: "3"}
+    assert len(ecrites) >= 4 and ecrites.items() <= justes.items()          # une sur deux si le dessin est petit
     QTest.mouseClick(c, Qt.LeftButton, Qt.NoModifier, point(c, 5, 3))
     assert "A 4–10, B 3–9 (complément inverse) ; 7 lettres identiques sur 7" in fenetre.dot.resume.text()
     assert fenetre.dot.texte.toPlainText() == "A 4 GATTACA 10\n    |||||||\nB 9 GATTACA 3"
@@ -278,6 +285,16 @@ def test_annuler_le_calcul(app, fenetre, attendre, monkeypatch):
     attendre(fenetre)
     assert fenetre.btn_dot.text() == "Dotplot" and fenetre.btn_dot.isEnabled()
     assert "annulé" in fenetre.statusBar().currentMessage() and fenetre.canvas.resultat is ancien
+
+
+def test_un_dotplot_demande_pendant_un_autre_calcul_est_ignore(fenetre, attendre):
+    fenetre.definir_sequence("A", ("a", A))
+    fenetre.definir_sequence("B", ("b", B))
+    fenetre.lancer_alignement()
+    fenetre.tracer()
+    assert fenetre._annuler_dot is None and fenetre.btn_dot.text() == "Dotplot"
+    attendre(fenetre)
+    assert fenetre.contexte_dot is None and fenetre.sortie.isVisible()
 
 
 def jusqu_a_annulation(annule):

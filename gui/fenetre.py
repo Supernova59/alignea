@@ -634,6 +634,8 @@ class Fenetre(AProposMixin, CoursMixin, BlastMixin, DemoMixin, TrioMixin, Outils
         ouvrir_extraction(self, self._demandes_ab(), consigne=consigne)
 
     def tracer(self):
+        if self.tache is not None and self.tache.isRunning():       # sinon « Annuler » viserait un autre calcul
+            return
         (id_a, a), (id_b, b) = self.seqs["A"], self.seqs["B"]
         if len(a) * len(b) > CELLULES_DOTPLOT:
             texte = refus_dotplot(len(a), len(b))

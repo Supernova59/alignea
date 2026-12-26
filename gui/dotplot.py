@@ -150,7 +150,9 @@ class CanvasDotplot(CanvasExact):
         if self.resultat is None:
             return
         self._delai.stop()
-        v, b, w, h = self.vue, self.vue.boite, self.width(), self.height()
+        v, b, ratio = self.vue, self.vue.boite, self.device_pixel_ratio
+        # taille exacte de la figure : à 125 ou 150 %, elle diffère de celle du widget d'une fraction de pixel
+        w, h = self.figure.bbox.width / ratio, self.figure.bbox.height / ratio
         self.figure.clear()
         bas = h - MARGE_HAUT - b.haut - b.hauteur
         ax = self.figure.add_axes(((self._marge_gauche + b.gauche) / w, bas / h, b.largeur / w, b.hauteur / h))
