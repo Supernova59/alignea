@@ -334,8 +334,11 @@ def test_le_refus_ouvre_l_extraction(app, fenetre, calcul, n):
 
 
 def test_export_de_la_vue_entiere_ou_de_la_zone(app, fenetre, attendre, tmp_path, monkeypatch):
-    c = tracer(fenetre, attendre, ("nom_de_a", A), ("nom_de_b", B), 1)
-    c.vue.montrer(4, 6, 2, 4)
+    fenetre.resize(1180, 820)
+    # une même séquence des deux côtés, B sans ses 100 dernières lettres : 197 colonnes, 97 lignes
+    lettres = "".join(np.random.default_rng(3).choice(list("ACGT"), 200))
+    c = tracer(fenetre, attendre, ("nom_de_a", lettres), ("nom_de_b", lettres[:100]), 4)
+    c.vue.montrer(40, 49, 40, 49)
     demandes = []
 
     def exporter(choix, extension):
@@ -344,18 +347,15 @@ def test_export_de_la_vue_entiere_ou_de_la_zone(app, fenetre, attendre, tmp_path
         monkeypatch.setattr("gui.exports.choisir_sortie", lambda *a: str(chemin))
         fenetre.exporter_dotplot()
         return chemin
-    assert not exporter(None, ".png").exists()
-    zone, entiere = (matplotlib.image.imread(exporter(x, ".png"))[..., :3] for x in ("zone", "entiere"))
-    # la zone affichée a la forme du dessin (plus large que haut) ; vue entière : 12 colonnes pour 9 lignes
-    x0, x1, y0, y1 = c.vue.etendue
-    assert x0 <= 3.5 and x1 >= 6.5 and y0 >= 1.4 and y1 <= 4.6
-    assert (zone.max(axis=2) < 0.2).mean() > 0.12 and zone.shape[1] > 1.5 * zone.shape[0]
-    assert (entiere.max(axis=2) < 0.2).mean() < 0.35 and entiere.shape[1] > entiere.shape[0]
-    svg = exporter("zone", ".svg").read_text(encoding="utf-8")
-    assert "<svg" in svg and len(demandes) == 4
-    figure = fenetre.dot.figure_export(True).axes[0]
-    assert np.allclose(figure.get_xlim(), c.vue.etendue[:2]) and figure.get_xlabel() == "nom_de_a"
-    assert fenetre.dot.figure_export().axes[0].get_xlim() == (0.5, 12.5)
+    assert not exporter(None, ".png").exists() and len(demandes) == 1
+    zone, entiere = ((matplotlib.image.imread(exporter(x, ".png"))[..., :3].max(axis=2) < 0.2).mean()
+                     for x in ("zone", "entiere"))
+    assert zone > 2 * entiere > 0                                   # la diagonale, vue de plus près, est plus épaisse
+    assert "<svg" in exporter("zone", ".svg").read_text(encoding="utf-8") and len(demandes) == 4
+    for figure, etendue in ((fenetre.dot.figure_export(True), c.vue.etendue),
+                            (fenetre.dot.figure_export(), (0.5, 197.5, 0.5, 97.5))):
+        ax, = figure.axes
+        assert np.allclose([*ax.get_xlim(), *reversed(ax.get_ylim())], etendue) and ax.get_xlabel() == "nom_de_a"
     c.vue_entiere()
     exporter("zone", ".png")
     assert len(demandes) == 4                                       # vue entière : rien à demander

@@ -38,12 +38,14 @@ SCENARIOS = [
      "A": ("t1", "ACGTACGTACGTAAC"), "B": ("t2", "ACGTACGTACGTAAT"),
      "params": BAREME_DEFAUT, "mode": "global", "action": "dotplot", "fenetre": 3,
      "attendu": "Une diagonale principale de 12 cases (la dernière fenêtre contient la "
-                "différence), plus des diagonales décalées de 4 en 4 : la séquence est répétée."},
+                "différence), plus des diagonales décalées de 4 en 4 : la séquence est répétée. "
+                "Clique sur la principale : A 1–14, B 1–14, 14 lettres identiques sur 14."},
     {"titre": "7. Dotplot contre le complément inverse",
      "A": ("t1", "ACGTACGTACGTAAC"), "B": ("t1_rc", "GTTACGTACGTACGT"),
      "params": BAREME_DEFAUT, "mode": "global", "action": "dotplot", "fenetre": 3, "rc": True,
      "attendu": "La case « B en complément inverse » est cochée : la diagonale principale est "
-                "continue (13 cases). Sans la case, elle disparaît."},
+                "continue (13 cases). Sans la case, elle disparaît. Clique dessus : A 1–15, B 1–15 ; "
+                "« Extraire… » propose les deux morceaux, celui de B en complément inverse."},
     {"titre": "8. Liste : choisir parmi plusieurs séquences",
      "liste": [("trx_hp", TRX_HP), ("trx_sa", TRX_SA), ("m1", "AAGTCATTCGCACATCG"), ("m2", "AACACATCG"),
                ("m1", "AAGTCATTCGCACATCC")],
